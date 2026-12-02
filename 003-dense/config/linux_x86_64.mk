@@ -11,20 +11,6 @@ TEST_OUTPUT := $(RELEASE)/dense_test
 
 build: $(BIN_OUTPUT)
 
-exec: build
-	$(BIN_OUTPUT)
-
-test: $(TEST_OUTPUT)
-	$(TEST_OUTPUT)
-
-env: $(RELEASE)
-
-$(RELEASE):
-	mkdir -p "$@"
-
-clean:
-	rm -rf "$(CACHE)"
-
 $(BIN_OUTPUT): $(OBJ) | env
 	$(CC) $(LDFLAGS) $(OBJ) $(LDLIBS) -o $@
 

@@ -124,7 +124,9 @@ This repository develops custom methods and mechanisms for programming machine l
 	$(CC) $(CFLAGS) -c $< -o $@
   ```
 
-  Add actual header dependencies and any needed libraries to the platform configuration. The order-only `env` prerequisite ensures directories exist for parallel builds. For a Windows build, adapt the platform configuration, executable suffix, and shell commands to the selected toolchain.
+  Add actual header dependencies and any needed libraries to the platform configuration. The order-only `env` prerequisite ensures directories exist for parallel builds.
+
+- For MinGW-w64 builds on `win32_x86_64`, follow `002-perceptron/Makefile` and `002-perceptron/config/win32_x86_64.mk`. Keep separate directory targets for `$(CACHE)` and `$(RELEASE)` in the root Makefile. In the Windows configuration, use native `cmd /C mkdir` and `cmd /C if exist ... rmdir /S /Q ...` with backslash paths, including when the developer starts Make from PowerShell. Use Make's directory prerequisites to create folders before compilation. Verify changes to Windows build recipes with a fresh platform cache and run `mingw32-make PLATFORM=win32_x86_64 build test exec`.
 
 ## Research workflow and Git
 

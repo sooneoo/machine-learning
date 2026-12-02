@@ -2,6 +2,10 @@ CC = gcc
 LIB_ROOT ?= ../lib
 CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -pedantic
 CPPFLAGS += -Iinclude -I$(LIB_ROOT)/alloc/include -I$(LIB_ROOT)/unit/include
+MKDIR_CMD = cmd /C mkdir
+CLEAN_CMD = cmd /C if exist $(CACHE_WIN) rmdir /S /Q $(CACHE_WIN)
+DIR_PATH = $(subst /,\,$@)
+CACHE_WIN = $(subst /,\,$(CACHE))
 
 MODEL_OBJ := $(CACHE)/dense_model.o $(CACHE)/optimizer.o
 OBJ := $(CACHE)/main.o $(MODEL_OBJ)
@@ -10,20 +14,6 @@ BIN_OUTPUT := $(RELEASE)/$(TARGET).exe
 TEST_OUTPUT := $(RELEASE)/dense_test.exe
 
 build: $(BIN_OUTPUT)
-
-exec: build
-	$(BIN_OUTPUT)
-
-test: $(TEST_OUTPUT)
-	$(TEST_OUTPUT)
-
-env: $(RELEASE)
-
-$(RELEASE):
-	powershell.exe -NoProfile -NonInteractive -Command "[void][IO.Directory]::CreateDirectory('$@')"
-
-clean:
-	powershell.exe -NoProfile -NonInteractive -Command "if (Test-Path -LiteralPath '$(CACHE)') { Remove-Item -LiteralPath '$(CACHE)' -Recurse -Force }"
 
 $(BIN_OUTPUT): $(OBJ) | env
 	$(CC) $(LDFLAGS) $(OBJ) $(LDLIBS) -o $@
