@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 25
+- **Revize:** 26
 - **Stav:** implementováno, vyhodnoceno párové srovnání ReLU a Leaky ReLU
 
 ## Cíl
@@ -694,6 +694,37 @@ $0{,}5$ a BCE zůstala u $\ln 2\approx 0{,}69315$. U všech úspěšných
 běhů s Leaky ReLU byla každá predikce od klasifikačního prahu vzdálená
 alespoň $0{,}446$.
 
+#### Proč se čtyři běhy s Leaky ReLU zastavily
+
+Měření po každé epoše ukázalo stejný průběh na obou platformách.
+Od uvedené epochy dávaly oba skryté neurony záporný výstup pro všechny
+čtyři vstupy až do konce trénování. Tabulka uvádí po 1000 epochách
+největší absolutní složku gradientu skrytých vah a biasů napříč
+jednotlivými vzorky a v průměru celé dávky.
+
+| Inicializace | Záporná větev pro všechny vstupy od epochy | Gradient jednoho vzorku | Gradient celé dávky |
+|---|---:|---:|---:|
+| 3 | 18 | $7{,}00\cdot 10^{-4}$ | $6{,}76\cdot 10^{-8}$ |
+| 4 | 15 | $1{,}72\cdot 10^{-3}$ | $8{,}96\cdot 10^{-7}$ |
+| 13 | 10 | $2{,}00\cdot 10^{-3}$ | $1{,}23\cdot 10^{-6}$ |
+| 14 | 8 | $4{,}60\cdot 10^{-4}$ | $6{,}08\cdot 10^{-8}$ |
+
+![Výstupy skrytých neuronů a gradienty při inicializaci č. 13](graf-xor-leaky-relu-gradienty.svg)
+
+Když všechny vzorky používají zápornou větev $f_\alpha(z)=\alpha z$,
+je vstup do výstupní sigmoidy afinní funkcí vstupů sítě. Takový model
+XOR při prahu $0{,}5$ nerozliší. Minimum BCE v této třídě modelů dává
+konstantní predikce $0{,}5$. V tomto bodě se rezidua $+0{,}5$ a $-0{,}5$
+vyruší v součtech pro bias i obě vstupní váhy a BCE je konvexní funkcí
+afinních koeficientů. Faktor $\alpha=0{,}01$ gradienty jednotlivých
+vzorků zeslabuje a jejich opačná znaménka se při průměrování dávky
+téměř vyruší.
+
+V úspěšném běhu č. 1 měl po 100 epochách druhý neuron kladný výstup
+pouze pro $(1,1)$, zatímco první byl pro všechny vstupy v záporné
+větvi. Po 500 epochách už oba neurony měly smíšená znaménka a BCE
+klesla na $0{,}00155$.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -722,9 +753,10 @@ učení a počet epoch.
 Při shodných 16 inicializacích se s Leaky ReLU a Adamem podařilo
 naučit XOR ve třech čtvrtinách běhů, s ReLU v jedné čtvrtině.
 Rozdíl se projevil na obou platformách. U čtyř společných neúspěchů
-zůstaly predikce blízko rozhodovacího prahu i s nenulovým sklonem
-v záporné oblasti. Výsledek platí pro tento výběr inicializací
-a rozpočet 1000 epoch.
+skončily oba skryté neurony v záporné větvi pro celou dávku. Síť se
+pak pro čtyři vstupy XOR chovala jako afinní model se sigmoidou
+a gradienty vzorků se v dávce téměř vyrušily. Výsledek platí pro tento
+výběr inicializací a rozpočet 1000 epoch.
 
 Závěr čeká na odsouhlasení.
 
