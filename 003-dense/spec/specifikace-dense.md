@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 21
+- **Revize:** 22
 - **Stav:** implementováno, vyhodnoceno také srovnání Adamu a BGD
 
 ## Cíl
@@ -549,8 +549,8 @@ momentu vstupuje čtverec průměrného gradientu dávky.
 
 ### Provedení a ověření
 
-Srovnávací program používá stejný výpočet BCE a gradientu pro obě
-metody. Samostatný `AdamState` obsahuje první a druhý moment pro šest
+Srovnávací běhy v `main.c` používají stejný výpočet BCE a gradientu
+pro obě metody. Samostatný `AdamState` obsahuje první a druhý moment pro šest
 vah a tři biasy a průběžné mocniny $\beta_1^t$ a $\beta_2^t$.
 Adam při aktualizaci navíc počítá odmocninu a dělení pro každý parametr.
 
@@ -599,9 +599,9 @@ Závěr čeká na odsouhlasení.
 - `src/dense_model.c` obsahuje konstruktor a inferenci.
 - `src/optimizer.c` obsahuje trénovací dopředný výpočet, gradienty
   dávky a aktualizaci modelu.
-- `src/main.c` spouští trénink a vypisuje ztrátu i predikce.
+- `src/main.c` volá z `main()` původní běh, oba běhy s BGD a sigmoidou
+  a běh s Adamem. Všechny spouští jediný cíl `make exec`.
 - `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky.
-  `src/depth_main.c` spouští srovnání hloubky a způsobu aktualizace.
 - `src/adam.c` obsahuje aktualizaci parametrů podle Adamu.
 - `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
   numerickou derivací, konvenci ReLU v nule a aktualizaci parametrů.
