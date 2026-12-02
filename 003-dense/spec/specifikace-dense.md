@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 10
+- **Revize:** pracovní návrh 11
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -150,12 +150,71 @@ Pokud je $z_2>0$ a $z_{1,j}\leq0$, je příspěvek k vahám
 spojeným s neuronem $j$ nulový. Druhý skrytý neuron může stále
 přispět ke gradientu.
 
+### Gradienty biasů
+
+Každý bias se přičítá přímo k váženému součtu svého neuronu. Proto
+$\frac{\partial z_2}{\partial b_2}=1$ a
+$\frac{\partial z_{1,j}}{\partial b_{1,j}}=1$. Pro jeden vzorek označme
+$\delta_2=\frac{\partial L}{\partial z_2}$ a
+$\delta_{1,j}=\frac{\partial L}{\partial z_{1,j}}$. Se zvolenou
+konvencí ReLU v nule platí
+
+$$
+\delta_2=(\hat y-y)\rho'(z_2),\qquad
+\delta_{1,j}=\delta_2 W_{1j}\rho'(z_{1,j}).
+$$
+
+Podle řetězcového pravidla získáme gradienty biasů v obou vrstvách.
+
+$$
+\begin{aligned}
+\frac{\partial L}{\partial b_2}
+&=\frac{\partial L}{\partial z_2}\frac{\partial z_2}{\partial b_2}
+ =\delta_2,\\
+\frac{\partial L}{\partial b_{1,j}}
+&=\frac{\partial L}{\partial z_{1,j}}
+  \frac{\partial z_{1,j}}{\partial b_{1,j}}
+ =\delta_{1,j}.
+\end{aligned}
+$$
+
+Stejné hodnoty $\delta_2$ a $\delta_{1,j}$ použijeme pro gradienty
+vah jako $\frac{\partial L}{\partial W_{1j}}=\delta_2h_j$ a
+$\frac{\partial L}{\partial V_{ji}}=\delta_{1,j}x_i$.
+
+### Aktualizace parametrů po dávce
+
+Pro každý parametr $p$ spočítá `optimizer_backward()` průměr jeho
+gradientů z $N$ vzorků. Všechny příspěvky se počítají ze stejné sady
+parametrů před aktualizací.
+
+$$
+g_p=\frac{\partial J}{\partial p}
+   =\frac{1}{N}\sum_{k=1}^{N}\frac{\partial L_k}{\partial p}.
+$$
+
+`optimizer_update(Optimizer *self, float lr)` odečte od každého parametru
+vloženého modelu jeho uložený průměrný gradient vynásobený rychlostí
+učení $\eta$, kterou dostane v argumentu `lr`.
+
+$$
+\begin{aligned}
+V_{ji}  &\gets V_{ji}  - \eta g_{V_{ji}},&
+b_{1,j} &\gets b_{1,j} - \eta g_{b_{1,j}},\\
+W_{1j}  &\gets W_{1j}  - \eta g_{W_{1j}},&
+b_2     &\gets b_2     - \eta g_{b_2}.
+\end{aligned}
+$$
+
+Při aktualizaci se použijí již zprůměrované hodnoty. Například gradient
+skryté vrstvy byl vypočtený z původního $W_{1j}$ a zůstává stejný,
+i když se výstupní váha během aktualizace změní.
+
 ## Postup dalšího odvozování
 
 1. Projít dopředný výpočet sítě $2\to2\to1$ na konkrétních číslech.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
-2. Projít výpočet gradientů vah na číselném příkladu, odvodit
-   gradienty biasů a společně určit způsob aktualizace parametrů.
+2. Projít výpočet gradientů vah a biasů a jejich aktualizaci na číselném příkladu.
 3. Stanovit podmínky běhu a měřitelné kritérium úspěchu.
 
 Numerická kontrola gradientů může později ověřit správnost odvozených
@@ -188,7 +247,7 @@ classDiagram
         +DenseModel model
         +optimizer(DenseModel model) Optimizer
         +optimizer_backward() float
-        +optimizer_update() void
+        +optimizer_update(float lr) void
         -dense_model_forward_training() DenseTrainingForward
     }
     class DenseTrainingForward {
