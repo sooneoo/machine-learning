@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 15
-- **Stav:** implementováno, vyhodnoceny obě výstupní aktivace
+- **Revize:** 16
+- **Stav:** implementováno, vyhodnoceny výstupní aktivace i ztráty
 
 ## Cíl
 
@@ -399,6 +399,49 @@ Na Linuxu byl druhý skrytý neuron neaktivní devětkrát, vždy pro
 vstup $(0,0)$ v části běhu od 86. do 99. dokončené epochy.
 Na Windows zůstaly oba skryté neurony aktivní pro všechny vzorky.
 
+### Srovnávací běh se ztrátou BCE
+
+Skrytá vrstva používá ReLU a výstupní vrstva sigmoidu ve všech
+porovnávaných bězích. Zachováváme celou dávku XOR, seed 42, rychlost
+učení $0{,}1$ a 100 epoch. Na každé platformě mají obě varianty shodnou
+inicializaci. Pro cíle $y\in\{0,1\}$ ztrátu BCE počítáme pomocí hodnoty
+$z_2$ před sigmoidou.
+
+$$
+\begin{aligned}
+L_{\mathrm{BCE}}
+ &= -y\log(\hat y)-(1-y)\log(1-\hat y)\\
+ &= \max(z_2,0)-y z_2+\log\!\bigl(1+\mathrm{e}^{-|z_2|}\bigr),\\
+\frac{\partial L_{\mathrm{BCE}}}{\partial z_2}
+ &= \hat y-y.
+\end{aligned}
+$$
+
+Výpočet z $z_2$ se vyhne logaritmu zaokrouhlené pravděpodobnosti.
+Při polovině MSE gradient v témže místě obsahuje další faktor
+$\hat y(1-\hat y)$. Stejná rychlost učení proto u obou ztrát znamená
+různě velké kroky. V obou bězích měříme průměrnou BCE i polovinu MSE
+pro stejné predikce. Konečné diference ověřily gradienty varianty BCE
+na obou platformách.
+
+![Společná metrika pro trénování pomocí poloviny MSE a BCE](graf-xor-mse-bce.svg)
+
+| Platforma | Trénovací ztráta | Polovina MSE po 100 epochách | BCE po 100 epochách |
+|---|---|---:|---:|
+| Linux x86_64 | Polovina MSE | $0{,}128682$ | $0{,}708812$ |
+| Linux x86_64 | BCE | $0{,}116943$ | $0{,}660859$ |
+| Windows x86_64 | Polovina MSE | $0{,}126430$ | $0{,}698918$ |
+| Windows x86_64 | BCE | $0{,}125115$ | $0{,}693612$ |
+
+Při trénování s BCE na Linuxu byly závěrečné predikce v pořadí
+$(0,0)$, $(0,1)$, $(1,0)$, $(1,1)$ přibližně
+$0{,}4861$, $0{,}5010$, $0{,}5453$, $0{,}4935$.
+Při prahu $0{,}5$ vyšly správně všechny čtyři kombinace.
+Druhý skrytý neuron se začal dostávat do neaktivní oblasti
+po 19 aktualizacích a celkem měl 118 nekladných vstupů do ReLU
+z 404 měření. Na Windows zůstaly oba skryté neurony aktivní.
+Tam dostal nejvyšší predikci $0{,}5238$ vstup $(0,0)$ s cílem $0$.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -406,10 +449,14 @@ modelu $J=0{,}125$. Všechny neurony po celý sledovaný běh pracovaly
 v kladné oblasti ReLU. Samostatný test s ručně zvolenými parametry
 získal přesné výstupy XOR se stejnou architekturou.
 
-Samotná výměna výstupní aktivace za sigmoidu při stejném trénování
-k naučení XOR nevedla. Po 100 epochách byla ztráta se sigmoidou
-vyšší na obou platformách. Pozorování platí pro zvolenou inicializaci,
-ztrátu a postup učení. Závěr čeká na odsouhlasení.
+Samotná výměna výstupní aktivace za sigmoidu při polovině MSE
+k naučení XOR za 100 epoch nevedla. S výstupní sigmoidou dala BCE
+po stejném počtu epoch nižší hodnoty obou měřených ztrát na obou
+platformách. Linuxový běh správně klasifikoval všechny čtyři
+trénovací vzorky při prahu $0{,}5$, jeden kladný vzorek však ležel
+jen těsně nad prahem. Windowsový běh správné rozlišení nedosáhl.
+Zjištění platí pro zvolené inicializace a rychlost učení.
+Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
 
@@ -432,8 +479,10 @@ ztrátu a postup učení. Závěr čeká na odsouhlasení.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
 - **Sigmoida:** Aktivace, která převádí $z_2$ na hodnotu mezi $0$ a $1$.
   Ve srovnávacím běhu tvoří výstupní predikci sítě.
-- **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Ztráta
-  dávky $J$ je v tomto experimentu polovina MSE.
+- **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Polovinu MSE
+  používáme jako výchozí ztrátu a společnou metriku pro srovnání.
+- **BCE:** Binární křížová entropie. Měří ztrátu sigmoidální
+  predikce vzhledem k binárnímu cíli.
 - **Gradient:** Vektor parciálních derivací ztráty podle parametrů sítě.
   Pro dávku vznikne zprůměrováním příspěvků jednotlivých vzorků.
 - **Epocha:** Jeden průchod všemi čtyřmi trénovacími vzorky XOR.
