@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="780" height="438" viewBox="0 0 780 438" role="img" aria-labelledby="title description">
+<title id="title">První trénovací běh sítě XOR</title>
+<desc id="description">Naměřená polovina MSE na Linuxu a Windows od inicializace po desátou epochu, s vyznačenou nejnižší ztrátou afinního modelu.</desc>
+<style>text{font-family:"Segoe UI","DejaVu Sans",sans-serif;fill:#25344a}.tick{font-size:13px}.axis{font-size:14px;font-weight:600}.grid{stroke:#dbe4ef;stroke-width:1}</style>
+<rect x="1" y="1" width="778" height="436" rx="18" fill="#ffffff" stroke="#dbe4ef"/>
+<text x="35" y="39" font-size="24" font-weight="700">Vývoj ztráty při trénování XOR</text>
+<text x="35" y="64" font-size="14">BGD · 4 vzorky · seed 42 · lr = 0,1 · 10 epoch</text>
+<rect x="78" y="86" width="644" height="258" fill="#f8fafc" stroke="#dbe4ef"/>
+<path class="grid" d="M78.0 86 V344"/>
+<text class="tick" x="78.0" y="364" text-anchor="middle">0</text>
+<path class="grid" d="M206.8 86 V344"/>
+<text class="tick" x="206.8" y="364" text-anchor="middle">2</text>
+<path class="grid" d="M335.6 86 V344"/>
+<text class="tick" x="335.6" y="364" text-anchor="middle">4</text>
+<path class="grid" d="M464.4 86 V344"/>
+<text class="tick" x="464.4" y="364" text-anchor="middle">6</text>
+<path class="grid" d="M593.2 86 V344"/>
+<text class="tick" x="593.2" y="364" text-anchor="middle">8</text>
+<path class="grid" d="M722.0 86 V344"/>
+<text class="tick" x="722.0" y="364" text-anchor="middle">10</text>
+<path class="grid" d="M78 344.0 H722"/>
+<text class="tick" x="68" y="348.0" text-anchor="end">0,1</text>
+<path class="grid" d="M78 286.7 H722"/>
+<text class="tick" x="68" y="290.7" text-anchor="end">0,2</text>
+<path class="grid" d="M78 229.3 H722"/>
+<text class="tick" x="68" y="233.3" text-anchor="end">0,3</text>
+<path class="grid" d="M78 172.0 H722"/>
+<text class="tick" x="68" y="176.0" text-anchor="end">0,4</text>
+<path class="grid" d="M78 114.7 H722"/>
+<text class="tick" x="68" y="118.7" text-anchor="end">0,5</text>
+<path d="M78 329.7 H722" stroke="#63738a" stroke-dasharray="4 4"/>
+<polyline points="78.00,103.75 142.40,239.59 206.80,286.67 271.20,306.59 335.60,315.89 400.00,320.51 464.40,322.92 528.80,324.23 593.20,324.98 657.60,325.44 722.00,325.73" fill="none" stroke="#2659a3" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="78.00" cy="103.75" r="3" fill="#2659a3"/>
+<circle cx="142.40" cy="239.59" r="3" fill="#2659a3"/>
+<circle cx="206.80" cy="286.67" r="3" fill="#2659a3"/>
+<circle cx="271.20" cy="306.59" r="3" fill="#2659a3"/>
+<circle cx="335.60" cy="315.89" r="3" fill="#2659a3"/>
+<circle cx="400.00" cy="320.51" r="3" fill="#2659a3"/>
+<circle cx="464.40" cy="322.92" r="3" fill="#2659a3"/>
+<circle cx="528.80" cy="324.23" r="3" fill="#2659a3"/>
+<circle cx="593.20" cy="324.98" r="3" fill="#2659a3"/>
+<circle cx="657.60" cy="325.44" r="3" fill="#2659a3"/>
+<circle cx="722.00" cy="325.73" r="3" fill="#2659a3"/>
+<polyline points="78.00,285.27 142.40,306.55 206.80,317.29 271.20,322.89 335.60,325.87 400.00,327.49 464.40,328.37 528.80,328.85 593.20,329.12 657.60,329.27 722.00,329.35" fill="none" stroke="#9d3e2d" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="78.00" cy="285.27" r="3" fill="#9d3e2d"/>
+<circle cx="142.40" cy="306.55" r="3" fill="#9d3e2d"/>
+<circle cx="206.80" cy="317.29" r="3" fill="#9d3e2d"/>
+<circle cx="271.20" cy="322.89" r="3" fill="#9d3e2d"/>
+<circle cx="335.60" cy="325.87" r="3" fill="#9d3e2d"/>
+<circle cx="400.00" cy="327.49" r="3" fill="#9d3e2d"/>
+<circle cx="464.40" cy="328.37" r="3" fill="#9d3e2d"/>
+<circle cx="528.80" cy="328.85" r="3" fill="#9d3e2d"/>
+<circle cx="593.20" cy="329.12" r="3" fill="#9d3e2d"/>
+<circle cx="657.60" cy="329.27" r="3" fill="#9d3e2d"/>
+<circle cx="722.00" cy="329.35" r="3" fill="#9d3e2d"/>
+<text x="400" y="385" class="axis" text-anchor="middle">Dokončené epochy</text>
+<text x="27" y="215" class="axis" text-anchor="middle" transform="rotate(-90 27 215)">Ztráta J (polovina MSE)</text>
+<path d="M82 410 h23" stroke="#2659a3" stroke-width="2"/>
+<text x="114" y="415" font-size="13">Linux x86_64</text>
+<path d="M252 410 h23" stroke="#9d3e2d" stroke-width="2"/>
+<text x="284" y="415" font-size="13">Windows x86_64</text>
+<path d="M450 410 h23" stroke="#63738a" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="482" y="415" font-size="13">Minimum afinního modelu: 0,125</text>
+</svg>

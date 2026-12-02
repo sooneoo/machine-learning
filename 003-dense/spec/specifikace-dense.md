@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 12
-- **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
+- **Revize:** 13
+- **Stav:** implementováno, první běh vyhodnocen
 
 ## Cíl
 
@@ -12,7 +12,7 @@ neuronů, později jejich trénování a vhodnou architekturu programu v C bez
 frameworku. Výkon a spotřebu paměti vyhodnotíme měřením za srovnatelných
 podmínek; zatím o nich netvrdíme žádnou výhodu.
 
-Zamýšlenou ověřovací úlohou je XOR, protože jeden neuron s afinním vstupem
+Ověřovací úlohou je XOR, protože jeden neuron s afinním vstupem
 a rozhodovacím prahem neumí správně rozlišit všechny čtyři kombinace.
 AND může sloužit jako kontrolní úloha navazující na experiment 002.
 Zkouška na pravdivostní tabulce ověří naučení těchto čtyř vstupů, ne
@@ -209,15 +209,6 @@ Při aktualizaci se použijí již zprůměrované hodnoty. Například gradient
 skryté vrstvy byl vypočtený z původního $W_{1j}$ a zůstává stejný,
 i když se výstupní váha během aktualizace změní.
 
-## Postup dalšího odvozování
-
-1. Projít dopředný výpočet sítě $2\to2\to1$ na konkrétních číslech.
-   Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
-2. Projít výpočet gradientů vah a biasů a jejich aktualizaci na číselném příkladu.
-3. Stanovit měřitelné kritérium úspěchu.
-
-Numerická kontrola gradientů může později ověřit správnost odvozených
-vztahů mimo body zlomu ReLU.
 
 ## Architektura programu
 
@@ -326,9 +317,9 @@ Runner v `main.c` sestaví trénovací data, řídí učení a vyhodnotí
 predikce XOR. Po trénování může převzít člen `model` z optimalizátoru
 jako samostatnou hodnotu `DenseModel` a použít ho k inferenci.
 
-Při ověření porovnáme predikce obou dopředných cest s ručním výpočtem
-pro stejné parametry a vstup. Gradienty ověříme mimo body zlomu ReLU
-a zkontrolujeme, že se vložený model mění až při `optimizer_update()`.
+`optimizer_backward()` očekává platný ukazatel na optimalizátor,
+neprázdnou dávku a odpovídající pole konečných vstupů a cílů. Inference
+očekává platný model a dvě vstupní hodnoty.
 
 ## Podmínky trénování
 
@@ -349,12 +340,45 @@ vzorky a uloží je. Na konci epochy zavolá Runner jednou
 
 První běh má $10$ epoch a po celou dobu používá rychlost učení
 $\eta=0{,}1$ (`lr = 0.1f`). Provede tedy celkem $10$ aktualizací
-vah a biasů.
+vah a biasů. Bod v epoše $0$ je ztráta před prvním krokem.
+Závěrečné vyhodnocení vypíše spojité predikce na trénovací tabulce.
+
+## Průběh a výsledky
+
+![Naměřený vývoj ztráty při trénování XOR na Linuxu a Windows](graf-ztraty-xor.svg)
+
+| Platforma | Počáteční $J$ | $J$ po 10 epochách |
+|---|---:|---:|
+| Linux x86_64 | $0{,}51905$ | $0{,}13186$ |
+| Windows x86_64 | $0{,}20244$ | $0{,}12555$ |
+
+Ztráta klesala v obou bězích. Po deseti epochách však vstup $(1,1)$
+s cílem $0$ stále dostal nejvyšší predikci, přibližně $0{,}6761$
+na Linuxu a $0{,}5536$ na Windows.
+
+Doplňková kontrola aktivací ukázala, že před prvním krokem i po každé
+aktualizaci byly všechny tři neurony aktivní pro všechny čtyři vstupy.
+V této oblasti jsou obě vrstvy afinní. Nejmenší dosažitelnou ztrátu
+afinního modelu na celé tabulce XOR má konstantní predikce
+$\hat y=0{,}5$, pro niž $J=0{,}125$. Tuto hodnotu ukazuje přerušovaná
+čára v grafu. Jiné průběhy na Linuxu a Windows odpovídají rozdílným
+počátečním parametrům z `rand()` při stejném seedu.
 
 ## Závěr
 
-Experiment zatím nemá naměřené výsledky. Dopředný výpočet příště
-projdeme na malém číselném příkladu.
+V první konfiguraci se po deseti krocích snížila ztráta. Model zatím XOR
+nenaučil, protože pro celou tabulku pracoval v kladné oblasti všech ReLU.
+Samostatný test s ručně zvolenými parametry získal přesné výstupy XOR
+při použití stejné architektury. Závěr prvního běhu čeká na odsouhlasení.
+
+## Vazba na zdrojový kód
+
+- `src/dense_model.c` obsahuje konstruktor a inferenci.
+- `src/optimizer.c` obsahuje trénovací dopředný výpočet, gradienty
+  dávky a aktualizaci modelu.
+- `src/main.c` spouští trénink a vypisuje ztrátu i predikce.
+- `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
+  numerickou derivací, konvenci ReLU v nule a aktualizaci parametrů.
 
 ## Slovník
 
