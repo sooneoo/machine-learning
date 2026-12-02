@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 22
+- **Revize:** 23
 - **Stav:** implementováno, vyhodnoceno také srovnání Adamu a BGD
 
 ## Cíl
@@ -573,6 +573,56 @@ Po 100 epochách s Adamem dostal vstup $(1,1)$ s cílem $0$ predikci
 $0{,}6123$ na Linuxu a $0{,}6637$ na Windows. Ostatní tři vzorky
 byly při prahu $0{,}5$ klasifikovány správně.
 
+### Adam po 1000 epochách
+
+Delší běh používá stejnou architekturu $2\to2\to1$ se sigmoidami, BCE,
+celou dávku XOR, seed 42 a rychlost učení $0{,}1$. Graf ukazuje
+polovinu MSE z hodnot vypsaných programem. Přerušované čáry značí
+odvozené hodnoty pro skupiny vstupů s téměř shodnou predikcí.
+
+![Průběh poloviny MSE s Adamem během 1000 epoch](graf-xor-adam-1000.svg)
+
+| Platforma | BCE po 1000 epochách | Polovina MSE po 1000 epochách |
+|---|---:|---:|
+| Windows x86_64 | $0{,}477500$ | $0{,}083346$ |
+| Linux x86_64 | $0{,}346908$ | $0{,}062516$ |
+
+| Vstup | Cíl | Predikce na Windows | Predikce na Linuxu |
+|---|---:|---:|---:|
+| $(0,0)$ | 0 | $0{,}000230$ | $0{,}000537$ |
+| $(0,1)$ | 1 | $0{,}666569$ | $0{,}499942$ |
+| $(1,0)$ | 1 | $0{,}666560$ | $0{,}999452$ |
+| $(1,1)$ | 0 | $0{,}666641$ | $0{,}500068$ |
+
+Pokud skrytá vrstva předá pro několik vzorků téměř shodné hodnoty,
+výstupní neuron jim přiřadí téměř stejnou pravděpodobnost $q$.
+Pro přesně shodnou predikci je minimum BCE dané průměrem cílů skupiny.
+Při výpočtu poloviny MSE se součet čtverců chyb stále dělí osmi,
+protože dávka obsahuje čtyři vzorky.
+
+Na Windows měly oba skryté výstupy pro $(0,1)$, $(1,0)$ a $(1,1)$
+hodnotu menší než $4\cdot10^{-5}$. Skupina má cíle $1,1,0$, takže
+společná predikce se blíží $q=2/3$. Při zanedbání malé chyby
+zbývajícího vzorku vychází
+
+$$
+\frac{(1-2/3)^2+(1-2/3)^2+(0-2/3)^2}{8}
+=\frac{1}{12}\approx 0{,}08333.
+$$
+
+Na Linuxu se podobně slily vstupy $(0,1)$ a $(1,1)$. Oba skryté
+výstupy byly pro tyto dva vzorky menší než $4\cdot10^{-5}$.
+Jejich cíle $1,0$ dávají společnou predikci blízkou $q=0{,}5$.
+Zbývající dva vzorky mají predikce blízké svým cílům, takže vychází
+
+$$
+\frac{(1-1/2)^2+(0-1/2)^2}{8}=\frac{1}{16}=0{,}0625.
+$$
+
+Pro skupiny s téměř nulovými skrytými výstupy je malá i derivace
+sigmoidy $h_j(1-h_j)$. Gradient první vrstvy je u těchto vzorků slabý,
+takže se jejich skryté výstupy v tomto běhu oddělují pomalu.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -590,7 +640,10 @@ Se sigmoidou v obou vrstvách a BCE dosáhl model po 100 epochách
 nejvýše tří správných odpovědí ze čtyř. Přidání druhé sigmoidální
 skryté vrstvy vedlo k výsledku dvě ze čtyř na obou platformách.
 U sítě s jednou skrytou vrstvou Adam snížil BCE i polovinu MSE
-na obou platformách. Při prahu $0{,}5$ rozlišil tři vzorky ze čtyř.
+na obou platformách. Po 100 epochách rozlišil tři vzorky ze čtyř při
+prahu $0{,}5$. Po prodloužení na 1000 epoch se polovina MSE přiblížila
+k hodnotě odpovídající skupinám vstupů s téměř shodnými skrytými
+výstupy. Ani delší běh nerozlišil celé XOR.
 Zjištění platí pro zvolené inicializace, rychlost učení a počet epoch.
 Závěr čeká na odsouhlasení.
 
