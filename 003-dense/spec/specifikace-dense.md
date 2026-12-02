@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 16
-- **Stav:** implementováno, vyhodnoceny výstupní aktivace i ztráty
+- **Revize:** 17
+- **Stav:** implementováno, porovnány aktivace a ztráty
 
 ## Cíl
 
@@ -442,6 +442,33 @@ po 19 aktualizacích a celkem měl 118 nekladných vstupů do ReLU
 z 404 měření. Na Windows zůstaly oba skryté neurony aktivní.
 Tam dostal nejvyšší predikci $0{,}5238$ vstup $(0,0)$ s cílem $0$.
 
+### Srovnávací běh se sigmoidou ve skryté vrstvě
+
+Obě varianty používají výstupní sigmoidu, BCE, celou dávku XOR, seed 42,
+rychlost učení $0{,}1$ a 100 epoch. Mění se pouze aktivace skryté vrstvy.
+Se sigmoidou je $h_j=\sigma(z_{1,j})$ a zpětný výpočet používá
+
+$$
+\delta_{1,j}=(\hat y-y)\,W_{1j}\,h_j(1-h_j).
+$$
+
+Gradienty sigmoidální varianty jsme ověřili konečnými diferencemi
+na obou platformách.
+
+![Srovnání skryté ReLU a sigmoidy při trénování pomocí BCE](graf-xor-skryta-aktivace.svg)
+
+| Platforma | Skrytá aktivace | Polovina MSE po 100 epochách | BCE po 100 epochách | Správně při prahu $0{,}5$ |
+|---|---|---:|---:|---:|
+| Linux x86_64 | ReLU | $0{,}116943$ | $0{,}660859$ | 4 ze 4 |
+| Linux x86_64 | Sigmoida | $0{,}124978$ | $0{,}693060$ | 3 ze 4 |
+| Windows x86_64 | ReLU | $0{,}125115$ | $0{,}693612$ | 2 ze 4 |
+| Windows x86_64 | Sigmoida | $0{,}125046$ | $0{,}693333$ | 2 ze 4 |
+
+Na Linuxu se sigmoidou ve skryté vrstvě dostal nejvyšší predikci
+$0{,}5115$ vstup $(1,1)$ s cílem $0$. Na Windows ležely všechny
+čtyři predikce těsně nad prahem $0{,}5$. V obou případech se výstupy
+držely blízko konstantní predikce $0{,}5$.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -455,7 +482,9 @@ po stejném počtu epoch nižší hodnoty obou měřených ztrát na obou
 platformách. Linuxový běh správně klasifikoval všechny čtyři
 trénovací vzorky při prahu $0{,}5$, jeden kladný vzorek však ležel
 jen těsně nad prahem. Windowsový běh správné rozlišení nedosáhl.
-Zjištění platí pro zvolené inicializace a rychlost učení.
+Se sigmoidou v obou vrstvách a BCE dosáhl model po 100 epochách
+nejvýše tří správných odpovědí ze čtyř. Zjištění platí pro zvolené
+inicializace, rychlost učení a počet epoch.
 Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
@@ -478,7 +507,7 @@ Závěr čeká na odsouhlasení.
 - **Bias:** Vlastní přičítaná hodnota neuronu před aktivací.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
 - **Sigmoida:** Aktivace, která převádí $z_2$ na hodnotu mezi $0$ a $1$.
-  Ve srovnávacím běhu tvoří výstupní predikci sítě.
+  Ve srovnávacích bězích se používá na výstupu i ve skryté vrstvě.
 - **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Polovinu MSE
   používáme jako výchozí ztrátu a společnou metriku pro srovnání.
 - **BCE:** Binární křížová entropie. Měří ztrátu sigmoidální
