@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 14
-- **Stav:** implementováno, vyhodnoceny běhy s 10 a 100 epochami
+- **Revize:** 15
+- **Stav:** implementováno, vyhodnoceny obě výstupní aktivace
 
 ## Cíl
 
@@ -372,14 +372,44 @@ pro kterou $J=0{,}125$. Tuto hodnotu znázorňuje přerušovaná čára.
 Odlišné průběhy na Linuxu a Windows odpovídají rozdílným počátečním
 parametrům z `rand()` při stejném seedu.
 
+### Srovnávací běh se sigmoidou na výstupu
+
+Měníme výstupní aktivaci a odpovídající člen řetězcového pravidla.
+Skrytá vrstva používá ReLU. Ztráta zůstává $J=\frac12\operatorname{MSE}$,
+stejně jako celá dávka XOR, seed 42, rychlost učení $0{,}1$ a 100 epoch.
+Na každé platformě začínají obě varianty ze stejných vah a biasů.
+
+$$
+\hat y=\sigma(z_2)=\frac{1}{1+\mathrm{e}^{-z_2}},\qquad
+\delta_2=(\hat y-y)\hat y(1-\hat y).
+$$
+
+Všechny gradienty se dál počítají z $\delta_2$ a ze skrytých výstupů
+podle řetězcového pravidla výše. Kontrola konečnými diferencemi ověřila všech
+devět gradientů mimo body zlomu ReLU.
+
+![Srovnání výstupní ReLU a sigmoidy při stejné ztrátě](graf-xor-vystupni-aktivace.svg)
+
+| Platforma | Sigmoida, počáteční $J$ | Sigmoida, $J$ po 100 epochách | ReLU, $J$ po 100 epochách |
+|---|---:|---:|---:|
+| Linux x86_64 | $0{,}166187$ | $0{,}128682$ | $0{,}125444$ |
+| Windows x86_64 | $0{,}146053$ | $0{,}126430$ | $0{,}125031$ |
+
+Na Linuxu byl druhý skrytý neuron neaktivní devětkrát, vždy pro
+vstup $(0,0)$ v části běhu od 86. do 99. dokončené epochy.
+Na Windows zůstaly oba skryté neurony aktivní pro všechny vzorky.
+
 ## Závěr
 
-Prodloužení na 100 epoch snížilo ztrátu téměř k $0{,}125$. Model se
-XOR nenaučil. Po celý sledovaný běh pracoval pro celou tabulku
-v kladné oblasti všech ReLU, kde se choval jako afinní funkce.
-Samostatný test s ručně zvolenými parametry získal přesné výstupy XOR
-se stejnou architekturou. Pozorování se vztahuje ke zvolené
-inicializaci, ztrátě a postupu učení. Závěr čeká na odsouhlasení.
+S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
+modelu $J=0{,}125$. Všechny neurony po celý sledovaný běh pracovaly
+v kladné oblasti ReLU. Samostatný test s ručně zvolenými parametry
+získal přesné výstupy XOR se stejnou architekturou.
+
+Samotná výměna výstupní aktivace za sigmoidu při stejném trénování
+k naučení XOR nevedla. Po 100 epochách byla ztráta se sigmoidou
+vyšší na obou platformách. Pozorování platí pro zvolenou inicializaci,
+ztrátu a postup učení. Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
 
@@ -400,6 +430,8 @@ inicializaci, ztrátě a postupu učení. Závěr čeká na odsouhlasení.
   po ReLU vstupují do jediného výstupního neuronu.
 - **Bias:** Vlastní přičítaná hodnota neuronu před aktivací.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
+- **Sigmoida:** Aktivace, která převádí $z_2$ na hodnotu mezi $0$ a $1$.
+  Ve srovnávacím běhu tvoří výstupní predikci sítě.
 - **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Ztráta
   dávky $J$ je v tomto experimentu polovina MSE.
 - **Gradient:** Vektor parciálních derivací ztráty podle parametrů sítě.
