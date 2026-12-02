@@ -10,7 +10,7 @@ ifeq ($(strip $(CACHE)),)
 $(error CACHE must name a build directory)
 endif
 
-.PHONY: all build exec env test clean
+.PHONY: all build exec env test clean compare-depth
 
 all: build
 
@@ -21,6 +21,9 @@ test: $(TEST_OUTPUT)
 
 exec: build
 	$(BIN_OUTPUT)
+
+compare-depth: $(DEPTH_OUTPUT)
+	$(DEPTH_OUTPUT)
 
 env: $(CACHE) $(RELEASE)
 

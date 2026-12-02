@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "dense/depth_trial.h"
 #include "dense/optimizer.h"
 #include "unit/unit.h"
 
@@ -193,13 +194,98 @@ static bool update_owned_model(char *error, size_t error_size) {
 }
 
 
+static float measure_depth_bce(const DepthOptimizer *self) {
+    float sum = 0.0f;
+
+    for (size_t k = 0; k < XOR_COUNT; k++) {
+        float p = depth_forward(self, xor_inputs[k]);
+        sum -= xor_targets[k] == 1.0f ? logf(p) : log1pf(-p);
+    }
+
+    return sum / (float) XOR_COUNT;
+}
+
+
+static void collect_depth_parameters(DepthParameters *model, float *out[15]) {
+    DenseModel *shared = &model->shared;
+    float *entries[] = {
+        &shared->hidden_weights[0][0], &shared->hidden_weights[0][1],
+        &shared->hidden_weights[1][0], &shared->hidden_weights[1][1],
+        &shared->hidden_biases[0], &shared->hidden_biases[1],
+        &shared->output_weights[0][0], &shared->output_weights[0][1],
+        &shared->output_biases[0],
+        &model->second_weights[0][0], &model->second_weights[0][1],
+        &model->second_weights[1][0], &model->second_weights[1][1],
+        &model->second_biases[0], &model->second_biases[1]
+    };
+
+    for (size_t i = 0; i < sizeof(entries) / sizeof(*entries); i++) {
+        out[i] = entries[i];
+    }
+}
+
+
+static bool depth_gradients(char *error, size_t error_size) {
+    DepthParameters initial = {
+        .shared = {
+            .hidden_weights = {{0.5f, 0.1f}, {-0.2f, 0.7f}},
+            .hidden_biases = {0.05f, -0.3f},
+            .output_weights = {{1.1f, -0.4f}},
+            .output_biases = {0.2f}
+        },
+        .second_weights = {{0.6f, -0.7f}, {0.9f, 0.1f}},
+        .second_biases = {0.4f, -0.5f}
+    };
+
+    for (size_t depth = 1; depth <= 2; depth++) {
+        DepthOptimizer training = depth_optimizer(initial, depth == 2);
+        DepthLoss loss = depth_backward(&training, xor_inputs, xor_targets,
+                XOR_COUNT);
+        float *params[15];
+        float *grad[15];
+        float expected[15];
+
+        collect_depth_parameters(&training.model, params);
+        collect_depth_parameters(&training.gradient, grad);
+        TEST_ASSERT(fabsf(loss.bce - measure_depth_bce(&training)) < 0.000001f,
+                "loss from logits must match BCE from sigmoid predictions");
+
+        for (size_t i = 0; i < sizeof(params) / sizeof(*params); i++) {
+            float original = *params[i];
+            *params[i] = original + 0.01f;
+            float upper = measure_depth_bce(&training);
+            *params[i] = original - 0.01f;
+            float lower = measure_depth_bce(&training);
+            *params[i] = original;
+
+            float numeric = (upper - lower) / 0.02f;
+            TEST_ASSERT_MSG(fabsf(numeric - *grad[i]) < 0.00001f,
+                    "depth %zu parameter %zu: expected %g, got %g",
+                    depth, i, numeric, *grad[i]);
+            expected[i] = original - 0.1f * numeric;
+        }
+
+        depth_update(&training, 0.1f);
+
+        for (size_t i = 0; i < sizeof(params) / sizeof(*params); i++) {
+            TEST_ASSERT_MSG(fabsf(*params[i] - expected[i]) < 0.000002f,
+                    "depth %zu parameter %zu update: expected %g, got %g",
+                    depth, i, expected[i], *params[i]);
+        }
+    }
+
+    return true;
+}
+
+
 int main(void) {
     const TestCase cases[] = {
         {"seeded model", seeded_model},
         {"exact XOR model", exact_xor},
         {"batch gradients", batch_gradients},
         {"ReLU at zero", relu_at_zero},
-        {"update owned model", update_owned_model}
+        {"update owned model", update_owned_model},
+        {"depth comparison: BCE gradients and updates", depth_gradients}
     };
     const TestSuite suite = {"XOR", cases, sizeof(cases) / sizeof(*cases)};
     size_t passed = 0;

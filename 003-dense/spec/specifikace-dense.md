@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 18
-- **Stav:** implementováno, porovnány aktivace a ztráty
+- **Revize:** 19
+- **Stav:** implementováno, porovnány aktivace, ztráty a hloubka sítě
 
 ## Cíl
 
@@ -469,7 +469,7 @@ $0{,}5115$ vstup $(1,1)$ s cílem $0$. Na Windows ležely všechny
 čtyři predikce těsně nad prahem $0{,}5$. V obou případech se výstupy
 držely blízko konstantní predikce $0{,}5$.
 
-## Návrh srovnání se dvěma skrytými vrstvami
+## Srovnání se dvěma skrytými vrstvami
 
 Na poslední běh navazuje varianta $2\to2\to2\to1$. Mezi první skrytou
 vrstvu a výstupní neuron vložíme druhou hustou vrstvu se dvěma neurony.
@@ -496,18 +496,28 @@ $$
 \end{aligned}
 $$
 
-Pro srovnávací běh použijeme BCE, všechna čtyři data XOR, seed 42,
+Srovnávací běh používá BCE, všechna čtyři data XOR, seed 42,
 rychlost učení $0{,}1$ a 100 epoch dávkového gradientního sestupu.
-Zachováme počáteční parametry první skryté a výstupní vrstvy
-ze srovnávacího běhu. Šest parametrů nové vrstvy vylosujeme z dalších
-hodnot stejné posloupnosti v intervalu $[0,1]$.
-Zpětný výpočet navíc propaguje gradient z druhé skryté vrstvy do první
-přes $U$. Před během ověříme gradienty přidané vrstvy konečnými
-diferencemi. Po běhu porovnáme obě ztráty i čtyři predikce.
+Obě varianty mají stejné počáteční parametry první skryté a výstupní
+vrstvy. Šest parametrů vložené vrstvy bereme z dalších hodnot téže
+posloupnosti `rand()` převedených do intervalu $[0,1]$.
 
-Vložená vrstva zvyšuje počet parametrů z 9 na 15 a přidává další
-vážené součty i dvě vyhodnocení sigmoidy na vzorek. Lepší naučení XOR
-ověří až měření. Varianta je připravena ke schválení implementace.
+Zpětný výpočet přenese gradient z druhé skryté vrstvy do první
+přes $U^{\mathsf T}$. Konečné diference ověřily gradienty všech
+parametrů i krok aktualizace u obou variant.
+
+![Naměřený vývoj BCE u sítí s jednou a dvěma skrytými vrstvami](graf-xor-hloubka.svg)
+
+| Platforma | Skryté vrstvy | BCE po 100 epochách | Polovina MSE po 100 epochách | Správně při prahu $0{,}5$ |
+|---|---:|---:|---:|---:|
+| Linux x86_64 | 1 | $0{,}693060$ | $0{,}124978$ | 3 ze 4 |
+| Linux x86_64 | 2 | $0{,}693148$ | $0{,}125000$ | 2 ze 4 |
+| Windows x86_64 | 1 | $0{,}693333$ | $0{,}125046$ | 2 ze 4 |
+| Windows x86_64 | 2 | $0{,}693223$ | $0{,}125019$ | 2 ze 4 |
+
+Se dvěma skrytými vrstvami ležely na obou platformách všechny čtyři
+predikce těsně nad $0{,}5$. Vložená vrstva zvýšila počet parametrů
+z 9 na 15 a přidala dvě vyhodnocení sigmoidy na vzorek.
 
 ## Závěr
 
@@ -523,8 +533,9 @@ platformách. Linuxový běh správně klasifikoval všechny čtyři
 trénovací vzorky při prahu $0{,}5$, jeden kladný vzorek však ležel
 jen těsně nad prahem. Windowsový běh správné rozlišení nedosáhl.
 Se sigmoidou v obou vrstvách a BCE dosáhl model po 100 epochách
-nejvýše tří správných odpovědí ze čtyř. Zjištění platí pro zvolené
-inicializace, rychlost učení a počet epoch.
+nejvýše tří správných odpovědí ze čtyř. Přidání druhé sigmoidální
+skryté vrstvy vedlo k výsledku dvě ze čtyř na obou platformách.
+Zjištění platí pro zvolené inicializace, rychlost učení a počet epoch.
 Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
@@ -533,6 +544,8 @@ Závěr čeká na odsouhlasení.
 - `src/optimizer.c` obsahuje trénovací dopředný výpočet, gradienty
   dávky a aktualizaci modelu.
 - `src/main.c` spouští trénink a vypisuje ztrátu i predikce.
+- `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky.
+  `src/depth_main.c` spouští srovnávací běh.
 - `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
   numerickou derivací, konvenci ReLU v nule a aktualizaci parametrů.
 
