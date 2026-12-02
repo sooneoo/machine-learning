@@ -1,6 +1,7 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "dense/adam.h"
 #include "dense/depth_trial.h"
 #include "dense/optimizer.h"
 #include "unit/unit.h"
@@ -278,6 +279,66 @@ static bool depth_gradients(char *error, size_t error_size) {
 }
 
 
+static bool adam_zero_gradient(char *error, size_t error_size) {
+    DepthParameters parameters = {0};
+    float *values[15];
+
+    collect_depth_parameters(&parameters, values);
+
+    for (size_t i = 0; i < 9; i++) {
+        *values[i] = 0.125f * (float) (i + 1);
+    }
+
+    AdamState state = adam_state();
+    const DenseModel gradient = {0};
+    adam_update(&state, &parameters.shared, &gradient, 0.1f);
+
+    for (size_t i = 0; i < 9; i++) {
+        TEST_ASSERT(*values[i] == 0.125f * (float) (i + 1),
+                "zero gradient must preserve every parameter");
+    }
+
+    return true;
+}
+
+
+static bool adam_first_two_steps(char *error, size_t error_size) {
+    DepthParameters parameters = {0};
+    DepthParameters gradient = {0};
+    AdamState state = adam_state();
+    float *values[15];
+    float *gradients[15];
+
+    collect_depth_parameters(&parameters, values);
+    collect_depth_parameters(&gradient, gradients);
+
+    for (size_t i = 0; i < 9; i++) {
+        *values[i] = 1.0f;
+        *gradients[i] = i % 2 == 0 ? 2.0f : -2.0f;
+    }
+
+    adam_update(&state, &parameters.shared, &gradient.shared, 0.1f);
+
+    for (size_t i = 0; i < 9; i++) {
+        float expected = i % 2 == 0 ? 0.9f : 1.1f;
+        TEST_ASSERT_MSG(fabsf(*values[i] - expected) < 0.000002f,
+                "first Adam step for parameter %zu: got %g", i, *values[i]);
+        *gradients[i] = i % 2 == 0 ? -1.0f : 1.0f;
+    }
+
+    adam_update(&state, &parameters.shared, &gradient.shared, 0.1f);
+
+    for (size_t i = 0; i < 9; i++) {
+        /* For gradients 2 and -1, step two gives m=0.08 and v=0.004996. */
+        float expected = i % 2 == 0 ? 0.873366297f : 1.126633703f;
+        TEST_ASSERT_MSG(fabsf(*values[i] - expected) < 0.000002f,
+                "second Adam step for parameter %zu: got %g", i, *values[i]);
+    }
+
+    return true;
+}
+
+
 int main(void) {
     const TestCase cases[] = {
         {"seeded model", seeded_model},
@@ -285,7 +346,9 @@ int main(void) {
         {"batch gradients", batch_gradients},
         {"ReLU at zero", relu_at_zero},
         {"update owned model", update_owned_model},
-        {"depth comparison: BCE gradients and updates", depth_gradients}
+        {"depth comparison: BCE gradients and updates", depth_gradients},
+        {"Adam zero gradient", adam_zero_gradient},
+        {"Adam first two steps", adam_first_two_steps}
     };
     const TestSuite suite = {"XOR", cases, sizeof(cases) / sizeof(*cases)};
     size_t passed = 0;

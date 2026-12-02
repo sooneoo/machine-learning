@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 20
-- **Stav:** implementováno, porovnány aktivace, ztráty a hloubka sítě
+- **Revize:** 21
+- **Stav:** implementováno, vyhodnoceno také srovnání Adamu a BGD
 
 ## Cíl
 
@@ -519,7 +519,7 @@ Se dvěma skrytými vrstvami ležely na obou platformách všechny čtyři
 predikce těsně nad $0{,}5$. Vložená vrstva zvýšila počet parametrů
 z 9 na 15 a přidala dvě vyhodnocení sigmoidy na vzorek.
 
-## Návrh srovnání Adamu s dávkovým gradientním sestupem
+## Srovnání Adamu s dávkovým gradientním sestupem
 
 Srovnání používá síť $2\to2\to1$ se sigmoidou ve skryté i výstupní
 vrstvě. Obě varianty používají BCE, celou dávku XOR, stejné počáteční
@@ -530,7 +530,7 @@ jednu aktualizaci parametrů.
 ### Pravidlo aktualizace
 
 Pro parametr $p$ a jeho průměrný gradient $g_{p,t}$ v kroku $t$
-budeme počítat Adam podle [algoritmu 1 Kingmy a Baa](https://arxiv.org/pdf/1412.6980#page=2).
+počítáme Adam podle [algoritmu 1 Kingmy a Baa](https://arxiv.org/pdf/1412.6980#page=2).
 
 $$
 \begin{aligned}
@@ -543,22 +543,35 @@ p_t &= p_{t-1}-\eta\,
 \end{aligned}
 $$
 
-Navrhujeme $\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
+Používáme $\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
 Oba momenty začínají na nule a $t$ roste jednou za dávku. Do druhého
 momentu vstupuje čtverec průměrného gradientu dávky.
 
 ### Provedení a ověření
 
-Srovnávací program použije stejný výpočet BCE a gradientu pro obě
-metody. Adam bude mít samostatný trénovací stav s prvním a druhým
-momentem pro šest vah a tři biasy a s údaji pro korekci momentů.
-Jeho aktualizace vyžaduje také odmocninu a dělení pro každý parametr.
+Srovnávací program používá stejný výpočet BCE a gradientu pro obě
+metody. Samostatný `AdamState` obsahuje první a druhý moment pro šest
+vah a tři biasy a průběžné mocniny $\beta_1^t$ a $\beta_2^t$.
+Adam při aktualizaci navíc počítá odmocninu a dělení pro každý parametr.
 
-Pro kontrolu použijeme ručně spočítané první dva kroky a případ nulových
-počátečních gradientů. Po běhu porovnáme vývoj BCE, závěrečnou polovinu
-MSE a predikce všech čtyř vstupů. Stejné $\eta$ drží zadanou podmínku
-pokusu, ale různé metody z něj odvozují různé velikosti kroků.
-Návrh čeká na schválení implementace.
+Jednotkové testy ověřují první dva kroky proti ručnímu výpočtu a
+chování při nulovém počátečním gradientu. Obě metody používají
+stejné $\eta$, ze kterého odvozují různě velké kroky.
+
+### Výsledky
+
+![Průběh BCE při použití Adamu a dávkového gradientního sestupu](graf-xor-adam.svg)
+
+| Platforma | Aktualizace | BCE po 100 epochách | Polovina MSE po 100 epochách | Správně při prahu $0{,}5$ |
+|---|---|---:|---:|---:|
+| Linux x86_64 | BGD | $0{,}693060$ | $0{,}124978$ | 3 ze 4 |
+| Linux x86_64 | Adam | $0{,}442174$ | $0{,}073406$ | 3 ze 4 |
+| Windows x86_64 | BGD | $0{,}693333$ | $0{,}125046$ | 2 ze 4 |
+| Windows x86_64 | Adam | $0{,}481614$ | $0{,}083782$ | 3 ze 4 |
+
+Po 100 epochách s Adamem dostal vstup $(1,1)$ s cílem $0$ predikci
+$0{,}6123$ na Linuxu a $0{,}6637$ na Windows. Ostatní tři vzorky
+byly při prahu $0{,}5$ klasifikovány správně.
 
 ## Závěr
 
@@ -576,6 +589,8 @@ jen těsně nad prahem. Windowsový běh správné rozlišení nedosáhl.
 Se sigmoidou v obou vrstvách a BCE dosáhl model po 100 epochách
 nejvýše tří správných odpovědí ze čtyř. Přidání druhé sigmoidální
 skryté vrstvy vedlo k výsledku dvě ze čtyř na obou platformách.
+U sítě s jednou skrytou vrstvou Adam snížil BCE i polovinu MSE
+na obou platformách. Při prahu $0{,}5$ rozlišil tři vzorky ze čtyř.
 Zjištění platí pro zvolené inicializace, rychlost učení a počet epoch.
 Závěr čeká na odsouhlasení.
 
@@ -586,7 +601,8 @@ Závěr čeká na odsouhlasení.
   dávky a aktualizaci modelu.
 - `src/main.c` spouští trénink a vypisuje ztrátu i predikce.
 - `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky.
-  `src/depth_main.c` spouští srovnávací běh.
+  `src/depth_main.c` spouští srovnání hloubky a způsobu aktualizace.
+- `src/adam.c` obsahuje aktualizaci parametrů podle Adamu.
 - `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
   numerickou derivací, konvenci ReLU v nule a aktualizaci parametrů.
 
