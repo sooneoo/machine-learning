@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 26
-- **Stav:** implementováno, vyhodnoceno párové srovnání ReLU a Leaky ReLU
+- **Revize:** 27
+- **Stav:** experiment uzavřen
 
 ## Cíl
 
@@ -727,38 +727,22 @@ klesla na $0{,}00155$.
 
 ## Závěr
 
-S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
-modelu $J=0{,}125$. Všechny neurony po celý sledovaný běh pracovaly
-v kladné oblasti ReLU. Samostatný test s ručně zvolenými parametry
-získal přesné výstupy XOR se stejnou architekturou.
+Experiment ověřil, že implementace v C dokáže naučit hustou síť
+$2\to2\to1$ nelineární klasifikaci. Numerická kontrola potvrdila
+gradienty zpětné propagace a úspěšné běhy ověřily celý postup od
+dopředného výpočtu přes BCE až po aktualizaci vah a biasů Adamem.
 
-Samotná výměna výstupní aktivace za sigmoidu při polovině MSE
-k naučení XOR za 100 epoch nevedla. S výstupní sigmoidou dala BCE
-po stejném počtu epoch nižší hodnoty obou měřených ztrát na obou
-platformách. Linuxový běh správně klasifikoval všechny čtyři
-trénovací vzorky při prahu $0{,}5$, jeden kladný vzorek však ležel
-jen těsně nad prahem. Windowsový běh správné rozlišení nedosáhl.
-Se sigmoidou v obou vrstvách a BCE dosáhl model po 100 epochách
-nejvýše tří správných odpovědí ze čtyř. Přidání druhé sigmoidální
-skryté vrstvy vedlo k výsledku dvě ze čtyř na obou platformách.
-U sítě s jednou skrytou vrstvou Adam snížil BCE i polovinu MSE
-na obou platformách. Po 100 epochách rozlišil tři vzorky ze čtyř při
-prahu $0{,}5$. Po prodloužení na 1000 epoch se polovina MSE přiblížila
-k hodnotě odpovídající skupinám vstupů s téměř shodnými skrytými
-výstupy. S výstupní sigmoidou, skrytou ReLU a Adamem rozlišil Windows
-po 1000 epochách celé XOR. Linuxový běh správně klasifikoval tři
-vzorky ze čtyř. Zjištění platí pro zvolené inicializace, rychlost
-učení a počet epoch.
+XOR posloužil jako malá zkouška, zda se síť dokáže naučit vztah,
+který afinní klasifikátor nezvládá. V párovém srovnání síť správně
+klasifikovala všechny čtyři vstupy u 12 ze 16 inicializací s Leaky ReLU
+a u 4 ze 16 s ReLU. Výsledky klasifikace se shodovaly na obou
+platformách. U čtyř společných neúspěchů pracovaly oba skryté neurony
+pro celou dávku v záporné větvi a gradienty vzorků se v dávce téměř
+vyrušily.
 
-Při shodných 16 inicializacích se s Leaky ReLU a Adamem podařilo
-naučit XOR ve třech čtvrtinách běhů, s ReLU v jedné čtvrtině.
-Rozdíl se projevil na obou platformách. U čtyř společných neúspěchů
-skončily oba skryté neurony v záporné větvi pro celou dávku. Síť se
-pak pro čtyři vstupy XOR chovala jako afinní model se sigmoidou
-a gradienty vzorků se v dávce téměř vyrušily. Výsledek platí pro tento
-výběr inicializací a rozpočet 1000 epoch.
-
-Závěr čeká na odsouhlasení.
+Úspěšnost popisuje jedinou čtyřbodovou úlohu a zvolené podmínky
+trénování. Zobecnění na neviděná data a spolehlivost učení u větších
+sítí zůstávají otevřené.
 
 ## Vazba na zdrojový kód
 
