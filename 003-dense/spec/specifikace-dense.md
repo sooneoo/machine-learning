@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 9
+- **Revize:** pracovní návrh 10
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -156,8 +156,7 @@ přispět ke gradientu.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
 2. Projít výpočet gradientů vah na číselném příkladu, odvodit
    gradienty biasů a společně určit způsob aktualizace parametrů.
-3. Určit předávání mezivýsledků při trénování.
-   Poté stanovit podmínky běhu a měřitelné kritérium úspěchu.
+3. Stanovit podmínky běhu a měřitelné kritérium úspěchu.
 
 Numerická kontrola gradientů může později ověřit správnost odvozených
 vztahů mimo body zlomu ReLU.
@@ -165,10 +164,11 @@ vztahů mimo body zlomu ReLU.
 ## Architektura programu
 
 Z experimentu 002 přebíráme rozdělení na Runner, model a Optimizer,
-samostatný výpočet gradientů a následnou aktualizaci parametrů. Model
-i optimalizátor vytvoří Runner na zásobníku. Model vlastní svá pole.
-Optimizer vlastní pole gradientů stejných rozměrů a uchovává nevlastněný
-ukazatel na model, který zůstává platný po celou dobu trénování.
+samostatný výpočet gradientů a následnou aktualizaci parametrů.
+Runner vytvoří optimalizátor na zásobníku. `Optimizer` obsahuje
+model hodnotou jako člen `DenseModel model` a vlastní pole gradientů.
+Konstruktor `Optimizer optimizer(DenseModel model)` převezme počáteční
+model hodnotou. Aktualizace při trénování mění přímo vložený model.
 
 ~~~mermaid
 classDiagram
@@ -185,14 +185,20 @@ classDiagram
         +dense_model_forward() float
     }
     class Optimizer {
-        +model
-        +optimizer() Optimizer
+        +DenseModel model
+        +optimizer(DenseModel model) Optimizer
         +optimizer_backward() float
         +optimizer_update() void
+        -dense_model_forward_training() DenseTrainingForward
+    }
+    class DenseTrainingForward {
+        +float h[2]
+        +float prediction
     }
     Runner ..> DenseModel : vytváří a vyhodnocuje
     Runner ..> Optimizer : řídí trénování
-    Optimizer ..> DenseModel : čte a aktualizuje parametry
+    Optimizer "1" *-- "1" DenseModel : vlastní hodnotou
+    Optimizer ..> DenseTrainingForward : používá pro jeden vzorek
 ~~~
 
 ### DenseModel
@@ -215,9 +221,10 @@ DenseModel dense_model(void);
 float dense_model_forward(const DenseModel *self, const float x[2]);
 ~~~
 
-Konstruktor vrací strukturu hodnotou. `dense_model_forward` přijímá
-dvojici vstupů a vrací jedinou predikci po ReLU, přičemž parametry
-jen čte.
+Konstruktor vrací strukturu hodnotou. `DenseModel` obsahuje pouze váhy
+a biasy. `dense_model_forward` přijímá dvojici vstupů, čte parametry
+a vrací jedinou predikci po ReLU. Při inferenci průběžně sčítá příspěvky
+skrytých neuronů do vstupu výstupní ReLU.
 
 ### Počáteční hodnoty parametrů
 
@@ -240,20 +247,30 @@ na těchto vstupech chová jako jediná afinní funkce.
 
 ### Optimizer a Runner
 
-`optimizer()` sváže optimalizátor s modelem. Runner volá
-`optimizer_backward()` přímo jako běžnou funkci. Ta vypočte a vrátí
-ztrátu $J$ a uloží gradienty z dávky do optimalizátoru.
-`optimizer_update()` použije uložené gradienty k aktualizaci modelu.
-Počet vzorků na aktualizaci a podmínky běhu ještě určíme.
+Runner volá `optimizer_backward()` přímo. Funkce spočítá a vrátí
+ztrátu $J$ a uloží průměrné gradienty dávky do optimalizátoru.
+`optimizer_update()` použije uložené gradienty k aktualizaci členu
+`model`. Počet vzorků na aktualizaci a podmínky běhu ještě určíme.
+
+V `optimizer.c` bude interní funkce `dense_model_forward_training()`.
+Přijímá model a vstup jednoho vzorku. Hodnotou vrací strukturu
+`DenseTrainingForward`, která obsahuje dva výstupy skryté vrstvy
+po ReLU v poli `h[2]` a predikci `prediction`. Stejné pomocné výpočty
+neuronu pro vážený součet, bias a ReLU použije i veřejný
+`dense_model_forward()`.
+
+`optimizer_backward()` si vrácenou strukturu ponechá lokálně po dobu
+zpracování vzorku. Z kladnosti `h[j]` a `prediction` určí, zda
+skrytá a výstupní ReLU propustí gradient. Do dalšího vzorku přenese
+součty gradientů a ztráty.
 
 Runner v `main.c` sestaví trénovací data, řídí učení a vyhodnotí
-predikce XOR. Při návrhu trénování ještě určíme, jak zpětný výpočet
-získá hodnoty před aktivací a výstupy jednotlivých vrstev. Pro model
-zůstává veřejným výstupem `dense_model_forward()` jediná predikce.
+predikce XOR. Po trénování může převzít člen `model` z optimalizátoru
+jako samostatnou hodnotu `DenseModel` a použít ho k inferenci.
 
-Při ověření porovnáme dopředný výpočet s ručně spočítaným příkladem.
-U optimalizátoru ověříme gradienty mimo body zlomu ReLU a zkontrolujeme,
-že ke změně parametrů dojde až voláním `optimizer_update()`.
+Při ověření porovnáme predikce obou dopředných cest s ručním výpočtem
+pro stejné parametry a vstup. Gradienty ověříme mimo body zlomu ReLU
+a zkontrolujeme, že se vložený model mění až při `optimizer_update()`.
 
 ## Závěr
 
