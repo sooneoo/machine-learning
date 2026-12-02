@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 3
+- **Revize:** pracovní návrh 4
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -18,40 +18,89 @@ AND může sloužit jako kontrolní úloha navazující na experiment 002.
 Zkouška na pravdivostní tabulce ověří naučení těchto čtyř vstupů, ne
 zobecnění na neviděná data.
 
-Prozatím potvrzenými prvky jsou aktivační funkce ReLU a střední
-kvadratická chyba (MSE) jako v experimentu 002. Přesná podoba sítě,
-trénování a podmínky experimentu čekají na společné odvození.
+Pro XOR použijeme dva vstupy, dva neurony ve skryté vrstvě a jeden
+výstupní neuron. Obě vrstvy používají ReLU. Ztrátovou funkcí je střední
+kvadratická chyba (MSE) jako v experimentu 002. Způsob trénování
+a podmínky experimentu ještě společně určíme.
 
-## Dosud probraný výpočet
+## Teorie dopředného vyhodnocení
 
-Jeden neuron přijímá vektor vstupů. Každému vstupu přiřadí vlastní váhu,
-vypočte skalární součin, přičte vlastní bias a získanou hodnotu předá
-aktivační funkci. ReLU vrací tuto hodnotu, pokud je kladná, jinak nulu.
+### Jedna hustá vrstva
 
-Pokud více neuronů zpracuje stejný vstup, každý má své váhy a svůj bias.
-Jejich výstupem je vektor s jednou hodnotou za každý neuron. Váhy lze
-uspořádat do matice tak, že jeden řádek obsahuje váhy jednoho neuronu.
-Pro vstup zapsaný jako sloupcový vektor pak jeden společný maticový
-součin spočítá skalární součiny všech neuronů. K výslednému sloupci se
-přičte sloupec jejich biasů a na každou složku se použije ReLU.
+Pro vstup $\mathbf{x}\in\mathbb R^n$ a vrstvu s $m$ neurony má matice
+vah $A\in\mathbb R^{m\times n}$ jeden řádek pro každý neuron. Součin
+$A\mathbf{x}$ vypočte všechny skalární součiny. Poté přičteme vektor biasů
+$\mathbf b\in\mathbb R^m$ a použijeme ReLU po složkách.
 
-Tento popis zatím určuje dopředný výpočet jedné vrstvy. Zápis vstupu jako
-sloupce určuje uspořádání rozměrů, nikoli změnu hodnot vstupu.
+$$
+\mathbf z=A\mathbf{x}+\mathbf b,\qquad
+\mathbf a=\rho(\mathbf z),\qquad \rho(t)=\max(0,t).
+$$
+
+Vektor $\mathbf z$ obsahuje hodnoty před aktivací a $\mathbf a$ výstupy
+vrstvy. Výstup poslední vrstvy je predikce modelu.
+
+### Síť pro XOR
+
+Dva vstupy $x_1$ a $x_2$ tvoří sloupcový vektor $\mathbf{x}$. Skrytá
+vrstva používá $V\in\mathbb R^{2\times2}$ a $\mathbf b_1\in\mathbb R^2$.
+Její aktivované výstupy tvoří vektor $\mathbf h\in\mathbb R^2$.
+Výstupní neuron používá řádkovou matici $W\in\mathbb R^{1\times2}$
+a skalární bias $b_2$. Stejně jako skryté neurony používá ReLU.
+
+$$
+\mathbf h=\rho(V\mathbf{x}+\mathbf b_1),\qquad
+\hat y=\rho(W\mathbf h+b_2)
+     =\rho\bigl(W\,\rho(V\mathbf{x}+\mathbf b_1)+b_2\bigr).
+$$
+
+~~~mermaid
+flowchart LR
+    subgraph Inputs["Vstupy"]
+        x1["x₁"]
+        x2["x₂"]
+    end
+    subgraph Hidden["Skrytá vrstva"]
+        h1["Neuron 1 · ReLU · h₁"]
+        h2["Neuron 2 · ReLU · h₂"]
+    end
+    subgraph Output["Výstupní vrstva"]
+        y["Neuron · ReLU · ŷ"]
+    end
+    x1 --> h1
+    x1 --> h2
+    x2 --> h1
+    x2 --> h2
+    h1 --> y
+    h2 --> y
+~~~
+
+Každá šipka odpovídá jedné váze. Každý neuron má také vlastní bias.
+ReLU ve skryté vrstvě umožňuje řešit XOR. Bez této aktivace by se obě
+afinní operace složily do jediné afinní funkce. Její výstup po ReLU
+a rozhodovacím prahu by nedokázal oddělit kladné případy XOR.
+
+U sítě s $L$ vrstvami postup opakujeme. Položíme
+$\mathbf a^{(0)}=\mathbf{x}$ a pro každou vrstvu spočítáme
+
+$$
+\mathbf a^{(\ell)}=
+\rho\bigl(W^{(\ell)}\mathbf a^{(\ell-1)}+\mathbf b^{(\ell)}\bigr),
+\qquad \ell=1,\ldots,L,
+$$
+
+kde $W^{(\ell)}$ a $\mathbf b^{(\ell)}$ jsou váhy a biasy dané vrstvy.
+Predikci čteme z $\mathbf a^{(L)}$.
 
 ## Postup dalšího odvozování
 
-1. Zapsat výpočet jednoho neuronu na konkrétních číslech a ověřit jeho
-   výstup před ReLU i po ní.
-2. Položit vedle sebe dva neurony nad stejným vstupem a z jejich
-   skalárních součinů společně sestavit maticový zápis. U každého členu
-   zkontrolovat rozměr a význam.
-3. Teprve potom spojit výstup jedné vrstvy se vstupem další. Na malém
-   příkladu určit, jak se mění výstup modelu.
-4. Odvodit MSE a změnu její hodnoty při změně jediné váhy. Následně
+1. Projít dopředný výpočet sítě $2\to2\to1$ na konkrétních číslech.
+   Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
+2. Odvodit MSE a změnu její hodnoty při změně jediné váhy. Následně
    odvodit gradienty skryté vrstvy a jejich použití při aktualizaci.
-5. Po odsouhlasení matematiky rozhodnout o topologii, reprezentaci dat,
-   vlastnictví paměti a rozhraních programu. Poté stanovit testy a
-   měřitelné kritérium úspěchu.
+3. Po odsouhlasení matematiky rozhodnout o reprezentaci dat, vlastnictví
+   paměti a rozhraních programu. Poté stanovit testy a měřitelné
+   kritérium úspěchu.
 
 Vzorce pro gradienty a rozhodnutí o konkrétní implementaci doplníme až
 po jejich odvození s vlastníkem projektu. Numerická kontrola gradientů
@@ -77,8 +126,8 @@ classDiagram
 
 ## Závěr
 
-Experiment zatím nemá výsledky. Následujícím krokem je společně odvodit
-maticový zápis jedné vrstvy na malém číselném příkladu.
+Experiment zatím nemá naměřené výsledky. Dopředný výpočet příště
+projdeme na malém číselném příkladu.
 
 ## Slovník
 
@@ -86,6 +135,8 @@ maticový zápis jedné vrstvy na malém číselném příkladu.
   předává svůj afinní výsledek aktivační funkci.
 - **Hustá vrstva:** Skupina neuronů, z nichž každý používá všechny
   hodnoty stejného vstupního vektoru.
+- **Skrytá vrstva:** Vrstva mezi vstupem a výstupem. Její dva výsledky
+  po ReLU vstupují do jediného výstupního neuronu.
 - **Bias:** Vlastní přičítaná hodnota neuronu před aktivací.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
 - **MSE:** Průměr druhých mocnin rozdílů mezi výstupem a požadovanou
