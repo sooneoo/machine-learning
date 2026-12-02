@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 6
+- **Revize:** pracovní návrh 7
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -156,30 +156,85 @@ přispět ke gradientu.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
 2. Projít výpočet gradientů vah na číselném příkladu, odvodit
    gradienty biasů a společně určit způsob aktualizace parametrů.
-3. Po odsouhlasení matematiky rozhodnout o reprezentaci dat, vlastnictví
-   paměti a rozhraních programu. Poté stanovit testy a měřitelné
-   kritérium úspěchu.
+3. Určit inicializaci parametrů a předávání mezivýsledků při trénování.
+   Poté stanovit podmínky běhu a měřitelné kritérium úspěchu.
 
 Numerická kontrola gradientů může později ověřit správnost odvozených
 vztahů mimo body zlomu ReLU.
 
-## Architektura k dopracování
+## Architektura programu
 
-Z experimentu 002 známe oddělení Runneru, modelu a optimalizátoru.
-Ještě není rozhodnuto, jak budou reprezentované vrstvy, kdo bude
-vlastnit mezivýsledky a zda budou rozměry určené při překladu nebo běhu.
-Tyto volby mají dopad na složitost programu, výpočetní čas i paměť.
+Z experimentu 002 přebíráme rozdělení na Runner, model a Optimizer,
+samostatný výpočet gradientů a následnou aktualizaci parametrů. Model
+i optimalizátor vytvoří Runner na zásobníku. Model vlastní svá pole.
+Optimizer vlastní pole gradientů stejných rozměrů a uchovává nevlastněný
+ukazatel na model, který zůstává platný po celou dobu trénování.
 
-```mermaid
+~~~mermaid
 classDiagram
     direction LR
-    class Runner
-    class DenseModel
-    class Optimizer
+    class Runner {
+        +main()
+    }
+    class DenseModel {
+        +float hidden_weights[2][2]
+        +float hidden_biases[2]
+        +float output_weights[1][2]
+        +float output_biases[1]
+        +dense_model() DenseModel
+        +dense_model_forward() float
+    }
+    class Optimizer {
+        +model
+        +optimizer() Optimizer
+        +optimizer_backward() float
+        +optimizer_update() void
+    }
     Runner ..> DenseModel : vytváří a vyhodnocuje
     Runner ..> Optimizer : řídí trénování
-    Optimizer ..> DenseModel : používá parametry
-```
+    Optimizer ..> DenseModel : čte a aktualizuje parametry
+~~~
+
+### DenseModel
+
+V C budou parametry uloženy jako pevná pole typu `float`. Jeden řádek
+matice vah patří jednomu neuronu a každý sloupec odpovídá jednomu vstupu
+do dané vrstvy.
+
+| Parametr | Pole v C | Význam |
+|---|---|---|
+| $V$ | `hidden_weights[2][2]` | Dvě vstupní váhy pro každý skrytý neuron |
+| $\mathbf b_1$ | `hidden_biases[2]` | Jeden bias na skrytý neuron |
+| $W$ | `output_weights[1][2]` | Dvě váhy pro výstupní neuron |
+| $b_2$ | `output_biases[1]` | Bias jediného výstupního neuronu |
+
+Veřejné rozhraní modelu má dvě funkce.
+
+~~~c
+DenseModel dense_model(void);
+float dense_model_forward(const DenseModel *self, const float x[2]);
+~~~
+
+Konstruktor vrací strukturu hodnotou. `dense_model_forward` přijímá
+dvojici vstupů a vrací jedinou predikci po ReLU, přičemž parametry
+jen čte. Inicializaci hodnot vah a biasů ještě určíme.
+
+### Optimizer a Runner
+
+`optimizer()` sváže optimalizátor s modelem. Runner volá
+`optimizer_backward()` přímo jako běžnou funkci. Ta vypočte a vrátí
+ztrátu $J$ a uloží gradienty z dávky do optimalizátoru.
+`optimizer_update()` použije uložené gradienty k aktualizaci modelu.
+Počet vzorků na aktualizaci a podmínky běhu ještě určíme.
+
+Runner v `main.c` sestaví trénovací data, řídí učení a vyhodnotí
+predikce XOR. Při návrhu trénování ještě určíme, jak zpětný výpočet
+získá hodnoty před aktivací a výstupy jednotlivých vrstev. Pro model
+zůstává veřejným výstupem `dense_model_forward()` jediná predikce.
+
+Při ověření porovnáme dopředný výpočet s ručně spočítaným příkladem.
+U optimalizátoru ověříme gradienty mimo body zlomu ReLU a zkontrolujeme,
+že ke změně parametrů dojde až voláním `optimizer_update()`.
 
 ## Závěr
 
