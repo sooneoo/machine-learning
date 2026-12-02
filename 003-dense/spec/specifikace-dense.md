@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 11
+- **Revize:** pracovní návrh 12
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -21,8 +21,7 @@ zobecnění na neviděná data.
 Pro XOR použijeme dva vstupy, dva neurony ve skryté vrstvě a jeden
 výstupní neuron. Obě vrstvy používají ReLU. Ztráta pro jeden vzorek je
 polovina čtverce chyby. Jejím průměrem přes dávku získáme polovinu střední
-kvadratické chyby (MSE). Způsob trénování a podmínky experimentu ještě
-společně určíme.
+kvadratické chyby (MSE). První běh použije dávkový gradientní sestup (BGD).
 
 ## Teorie dopředného vyhodnocení
 
@@ -215,7 +214,7 @@ i když se výstupní váha během aktualizace změní.
 1. Projít dopředný výpočet sítě $2\to2\to1$ na konkrétních číslech.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
 2. Projít výpočet gradientů vah a biasů a jejich aktualizaci na číselném příkladu.
-3. Stanovit podmínky běhu a měřitelné kritérium úspěchu.
+3. Stanovit měřitelné kritérium úspěchu.
 
 Numerická kontrola gradientů může později ověřit správnost odvozených
 vztahů mimo body zlomu ReLU.
@@ -309,7 +308,7 @@ na těchto vstupech chová jako jediná afinní funkce.
 Runner volá `optimizer_backward()` přímo. Funkce spočítá a vrátí
 ztrátu $J$ a uloží průměrné gradienty dávky do optimalizátoru.
 `optimizer_update()` použije uložené gradienty k aktualizaci členu
-`model`. Počet vzorků na aktualizaci a podmínky běhu ještě určíme.
+`model`.
 
 V `optimizer.c` bude interní funkce `dense_model_forward_training()`.
 Přijímá model a vstup jednoho vzorku. Hodnotou vrací strukturu
@@ -331,6 +330,27 @@ Při ověření porovnáme predikce obou dopředných cest s ručním výpočtem
 pro stejné parametry a vstup. Gradienty ověříme mimo body zlomu ReLU
 a zkontrolujeme, že se vložený model mění až při `optimizer_update()`.
 
+## Podmínky trénování
+
+Celou trénovací dávku tvoří čtyři kombinace XOR. V každé epoše je
+Runner předá do `optimizer_backward()` v pořadí uvedeném v tabulce.
+
+| $x_1$ | $x_2$ | Cíl $y$ |
+|---:|---:|---:|
+| 0 | 0 | 0 |
+| 0 | 1 | 1 |
+| 1 | 0 | 1 |
+| 1 | 1 | 0 |
+
+Během průchodu dávkou se všechny gradienty počítají ze stejných vah
+a biasů. `optimizer_backward()` jejich příspěvky zprůměruje přes čtyři
+vzorky a uloží je. Na konci epochy zavolá Runner jednou
+`optimizer_update()`.
+
+První běh má $10$ epoch a po celou dobu používá rychlost učení
+$\eta=0{,}1$ (`lr = 0.1f`). Provede tedy celkem $10$ aktualizací
+vah a biasů.
+
 ## Závěr
 
 Experiment zatím nemá naměřené výsledky. Dopředný výpočet příště
@@ -350,3 +370,6 @@ projdeme na malém číselném příkladu.
   dávky $J$ je v tomto experimentu polovina MSE.
 - **Gradient:** Vektor parciálních derivací ztráty podle parametrů sítě.
   Pro dávku vznikne zprůměrováním příspěvků jednotlivých vzorků.
+- **Epocha:** Jeden průchod všemi čtyřmi trénovacími vzorky XOR.
+- **BGD:** Dávkový gradientní sestup, který aktualizuje parametry jednou
+  na konci epochy podle průměrného gradientu celé trénovací množiny.
