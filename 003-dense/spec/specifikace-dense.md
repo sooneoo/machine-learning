@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 5
+- **Revize:** pracovní návrh 6
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -19,9 +19,10 @@ Zkouška na pravdivostní tabulce ověří naučení těchto čtyř vstupů, ne
 zobecnění na neviděná data.
 
 Pro XOR použijeme dva vstupy, dva neurony ve skryté vrstvě a jeden
-výstupní neuron. Obě vrstvy používají ReLU. Ztrátovou funkcí je střední
-kvadratická chyba (MSE) jako v experimentu 002. Způsob trénování
-a podmínky experimentu ještě společně určíme.
+výstupní neuron. Obě vrstvy používají ReLU. Ztráta pro jeden vzorek je
+polovina čtverce chyby. Jejím průměrem přes dávku získáme polovinu střední
+kvadratické chyby (MSE). Způsob trénování a podmínky experimentu ještě
+společně určíme.
 
 ## Teorie dopředného vyhodnocení
 
@@ -73,19 +74,94 @@ $$
 kde $W^{(\ell)}$ a $\mathbf b^{(\ell)}$ jsou váhy a biasy dané vrstvy.
 Predikci čteme z $\mathbf a^{(L)}$.
 
+## Teorie zpětného vyhodnocení
+
+Pro jeden vzorek s cílem $y$ a predikcí $\hat y$ použijeme ztrátu
+
+$$
+L=\frac{1}{2}(\hat y-y)^2,\qquad
+\frac{\partial L}{\partial\hat y}=\hat y-y.
+$$
+
+Faktor $\frac12$ se při derivování vyruší s dvojkou. Pro dávku o $N$
+vzorcích je průměr ztrát $J$ roven polovině MSE. Gradient $J$ získáme
+zprůměrováním gradientů jednotlivých vzorků.
+
+$$
+J=\frac{1}{N}\sum_{k=1}^{N}L_k
+ =\frac{1}{2N}\sum_{k=1}^{N}(\hat y_k-y_k)^2.
+$$
+
+### Řetězcové pravidlo pro váhy
+
+Označme $\mathbf z_1=V\mathbf x+\mathbf b_1$ a
+$z_2=W\mathbf h+b_2$ hodnoty před aktivací. Index $j$ označuje skrytý
+neuron a index $i$ jeden ze vstupů. Pro obecné aktivace $f_1$ a $f_2$
+platí $h_j=f_1(z_{1,j})$ a $\hat y=f_2(z_2)$.
+
+Změna váhy $V_{ji}$ ve skryté vrstvě ovlivní nejprve $z_{1,j}$,
+poté $h_j$, $z_2$ a nakonec predikci. Řetězcové pravidlo dává
+
+$$
+\begin{aligned}
+\frac{\partial L}{\partial V_{ji}}
+&=\frac{\partial L}{\partial\hat y}
+  \frac{\partial\hat y}{\partial z_2}
+  \frac{\partial z_2}{\partial h_j}
+  \frac{\partial h_j}{\partial z_{1,j}}
+  \frac{\partial z_{1,j}}{\partial V_{ji}}\\
+&=(\hat y-y)f_2'(z_2)W_{1j}f_1'(z_{1,j})x_i.
+\end{aligned}
+$$
+
+Pro váhu $W_{1j}$ ve výstupní vrstvě je řetězec kratší. Protože
+$z_2=W_{11}h_1+W_{12}h_2+b_2$, platí
+$\frac{\partial z_2}{\partial W_{1j}}=h_j$, tedy
+
+$$
+\frac{\partial L}{\partial W_{1j}}
+=(\hat y-y)f_2'(z_2)h_j.
+$$
+
+### Výsledný gradient pro ReLU
+
+Pro obě vrstvy dosadíme $f_1=f_2=\rho$. ReLU má derivaci $1$ pro
+kladný vstup a $0$ pro záporný vstup. V nule derivace neexistuje.
+Pro zpětný výpočet v tomto bodě používáme hodnotu $0$ stejně jako
+v experimentu 002.
+
+$$
+\begin{aligned}
+\frac{\partial L}{\partial V_{ji}}
+&=\begin{cases}
+(\hat y-y)W_{1j}x_i, & z_2>0 \text{ a } z_{1,j}>0,\\
+0, & \text{jinak},
+\end{cases}\\[0.6em]
+\frac{\partial L}{\partial W_{1j}}
+&=\begin{cases}
+(\hat y-y)h_j, & z_2>0,\\
+0, & \text{jinak}.
+\end{cases}
+\end{aligned}
+$$
+
+Pokud je $z_2\leq0$, vzorek nepřispěje ke gradientu žádné váhy.
+Pokud je $z_2>0$ a $z_{1,j}\leq0$, je příspěvek k vahám
+spojeným s neuronem $j$ nulový. Druhý skrytý neuron může stále
+přispět ke gradientu.
+
 ## Postup dalšího odvozování
 
 1. Projít dopředný výpočet sítě $2\to2\to1$ na konkrétních číslech.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
-2. Odvodit MSE a změnu její hodnoty při změně jediné váhy. Následně
-   odvodit gradienty skryté vrstvy a jejich použití při aktualizaci.
+2. Projít výpočet gradientů vah na číselném příkladu, odvodit
+   gradienty biasů a společně určit způsob aktualizace parametrů.
 3. Po odsouhlasení matematiky rozhodnout o reprezentaci dat, vlastnictví
    paměti a rozhraních programu. Poté stanovit testy a měřitelné
    kritérium úspěchu.
 
-Vzorce pro gradienty a rozhodnutí o konkrétní implementaci doplníme až
-po jejich odvození s vlastníkem projektu. Numerická kontrola gradientů
-může později ověřit správnost odvozených vztahů.
+Numerická kontrola gradientů může později ověřit správnost odvozených
+vztahů mimo body zlomu ReLU.
 
 ## Architektura k dopracování
 
@@ -120,5 +196,7 @@ projdeme na malém číselném příkladu.
   po ReLU vstupují do jediného výstupního neuronu.
 - **Bias:** Vlastní přičítaná hodnota neuronu před aktivací.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
-- **MSE:** Průměr druhých mocnin rozdílů mezi výstupem a požadovanou
-  hodnotou.
+- **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Ztráta
+  dávky $J$ je v tomto experimentu polovina MSE.
+- **Gradient:** Vektor parciálních derivací ztráty podle parametrů sítě.
+  Pro dávku vznikne zprůměrováním příspěvků jednotlivých vzorků.
