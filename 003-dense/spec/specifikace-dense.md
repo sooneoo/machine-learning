@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 17
+- **Revize:** 18
 - **Stav:** implementováno, porovnány aktivace a ztráty
 
 ## Cíl
@@ -468,6 +468,46 @@ Na Linuxu se sigmoidou ve skryté vrstvě dostal nejvyšší predikci
 $0{,}5115$ vstup $(1,1)$ s cílem $0$. Na Windows ležely všechny
 čtyři predikce těsně nad prahem $0{,}5$. V obou případech se výstupy
 držely blízko konstantní predikce $0{,}5$.
+
+## Návrh srovnání se dvěma skrytými vrstvami
+
+Na poslední běh navazuje varianta $2\to2\to2\to1$. Mezi první skrytou
+vrstvu a výstupní neuron vložíme druhou hustou vrstvu se dvěma neurony.
+Obě skryté vrstvy i výstup používají sigmoidu. Každý neuron přijímá
+všechny výstupy předchozí vrstvy.
+
+~~~mermaid
+flowchart LR
+    X["2 vstupy XOR"] --> H1["Skrytá vrstva 1<br/>2 neurony · sigmoida"]
+    H1 --> H2["Skrytá vrstva 2<br/>2 neurony · sigmoida"]
+    H2 --> Y["Výstupní vrstva<br/>1 neuron · sigmoida"]
+~~~
+
+Označme $\mathbf h^{(1)}$ a $\mathbf h^{(2)}$ výstupy skrytých vrstev.
+Druhá skrytá vrstva přidává matici vah $U\in\mathbb R^{2\times2}$
+a dva biasy $\mathbf b^{(2)}$. Výstupní řádek vah $W$ zůstává
+o rozměru $1\times2$.
+
+$$
+\begin{aligned}
+\mathbf h^{(1)} &= \sigma(V\mathbf x+\mathbf b^{(1)}),\\
+\mathbf h^{(2)} &= \sigma(U\mathbf h^{(1)}+\mathbf b^{(2)}),\\
+\hat y &= \sigma(W\mathbf h^{(2)}+b^{(3)}).
+\end{aligned}
+$$
+
+Pro srovnávací běh použijeme BCE, všechna čtyři data XOR, seed 42,
+rychlost učení $0{,}1$ a 100 epoch dávkového gradientního sestupu.
+Zachováme počáteční parametry první skryté a výstupní vrstvy
+ze srovnávacího běhu. Šest parametrů nové vrstvy vylosujeme z dalších
+hodnot stejné posloupnosti v intervalu $[0,1]$.
+Zpětný výpočet navíc propaguje gradient z druhé skryté vrstvy do první
+přes $U$. Před během ověříme gradienty přidané vrstvy konečnými
+diferencemi. Po běhu porovnáme obě ztráty i čtyři predikce.
+
+Vložená vrstva zvyšuje počet parametrů z 9 na 15 a přidává další
+vážené součty i dvě vyhodnocení sigmoidy na vzorek. Lepší naučení XOR
+ověří až měření. Varianta je připravena ke schválení implementace.
 
 ## Závěr
 
