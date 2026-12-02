@@ -238,8 +238,16 @@ static bool depth_gradients(char *error, size_t error_size) {
         .second_biases = {0.4f, -0.5f}
     };
 
-    for (size_t depth = 1; depth <= 2; depth++) {
-        DepthOptimizer training = depth_optimizer(initial, depth == 2);
+    const struct {
+        bool use_second_layer;
+        HiddenActivation activation;
+    } cases[] = {
+        {false, HIDDEN_SIGMOID}, {true, HIDDEN_SIGMOID}, {false, HIDDEN_RELU}
+    };
+
+    for (size_t k = 0; k < sizeof(cases) / sizeof(*cases); k++) {
+        DepthOptimizer training = depth_optimizer(initial,
+                cases[k].use_second_layer, cases[k].activation);
         DepthLoss loss = depth_backward(&training, xor_inputs, xor_targets,
                 XOR_COUNT);
         float *params[15];
@@ -261,8 +269,8 @@ static bool depth_gradients(char *error, size_t error_size) {
 
             float numeric = (upper - lower) / 0.02f;
             TEST_ASSERT_MSG(fabsf(numeric - *grad[i]) < 0.00001f,
-                    "depth %zu parameter %zu: expected %g, got %g",
-                    depth, i, numeric, *grad[i]);
+                    "case %zu parameter %zu: expected %g, got %g",
+                    k, i, numeric, *grad[i]);
             expected[i] = original - 0.1f * numeric;
         }
 
@@ -270,8 +278,8 @@ static bool depth_gradients(char *error, size_t error_size) {
 
         for (size_t i = 0; i < sizeof(params) / sizeof(*params); i++) {
             TEST_ASSERT_MSG(fabsf(*params[i] - expected[i]) < 0.000002f,
-                    "depth %zu parameter %zu update: expected %g, got %g",
-                    depth, i, expected[i], *params[i]);
+                    "case %zu parameter %zu update: expected %g, got %g",
+                    k, i, expected[i], *params[i]);
         }
     }
 

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 
 #include "dense/depth_trial.h"
+#include "dense/detail/neurons.h"
 
 /** @brief Values used by BCE and backpropagation for one sample. */
 typedef struct {
@@ -20,7 +21,16 @@ static float sigmoid(float z) {
 }
 
 
-static float sigmoid_gradient(float output) {
+static float hidden_forward(HiddenActivation activation, float z) {
+    return activation == HIDDEN_RELU ? dense_relu(z) : sigmoid(z);
+}
+
+
+static float hidden_gradient(HiddenActivation activation, float output) {
+    if (activation == HIDDEN_RELU) {
+        return output > 0.0f ? 1.0f : 0.0f;
+    }
+
     return output * (1.0f - output);
 }
 
@@ -38,14 +48,16 @@ static DepthForward forward_sample(const DepthOptimizer *self,
     for (size_t j = 0; j < DENSE_HIDDEN_COUNT; j++) {
         const float *row = model->shared.hidden_weights[j];
         float sum = row[0] * x[0] + row[1] * x[1];
-        state.first[j] = sigmoid(sum + model->shared.hidden_biases[j]);
+        state.first[j] = hidden_forward(self->activation,
+                sum + model->shared.hidden_biases[j]);
     }
 
     if (self->use_second_layer) {
         for (size_t j = 0; j < DENSE_HIDDEN_COUNT; j++) {
             const float *row = model->second_weights[j];
             float sum = row[0] * state.first[0] + row[1] * state.first[1];
-            state.second[j] = sigmoid(sum + model->second_biases[j]);
+            state.second[j] = hidden_forward(self->activation,
+                    sum + model->second_biases[j]);
         }
     }
 
@@ -74,7 +86,7 @@ static void accumulate_gradient(DepthParameters *sum,
     for (size_t j = 0; j < DENSE_HIDDEN_COUNT; j++) {
         sum->shared.output_weights[0][j] += residual * last[j];
         delta_last[j] = residual * model->shared.output_weights[0][j]
-                * sigmoid_gradient(last[j]);
+                * hidden_gradient(self->activation, last[j]);
     }
 
     if (self->use_second_layer) {
@@ -97,7 +109,8 @@ static void accumulate_gradient(DepthParameters *sum,
                 upstream += model->second_weights[k][j] * delta_last[k];
             }
 
-            delta_first = upstream * sigmoid_gradient(state->first[j]);
+            delta_first = upstream
+                    * hidden_gradient(self->activation, state->first[j]);
         }
 
         sum->shared.hidden_biases[j] += delta_first;
@@ -124,10 +137,12 @@ DepthParameters depth_parameters(void) {
 }
 
 
-DepthOptimizer depth_optimizer(DepthParameters model, bool use_second_layer) {
+DepthOptimizer depth_optimizer(DepthParameters model, bool use_second_layer,
+        HiddenActivation activation) {
     return (DepthOptimizer) {
         .model = model,
-        .use_second_layer = use_second_layer
+        .use_second_layer = use_second_layer,
+        .activation = activation
     };
 }
 

@@ -49,16 +49,20 @@ static void run_relu_bgd(void) {
 }
 
 
-/** @brief Train a sigmoid variant with BCE. */
-static void run_sigmoid_trial(DepthParameters model, bool use_second_layer,
-        bool adam) {
-    const size_t epochs = 100;
-    const float lr = 0.1f;
-    DepthOptimizer training = depth_optimizer(model, use_second_layer);
+/** @brief Run a full-batch BCE experiment with a sigmoid output. */
+static void run_bce_trial(bool use_second_layer, HiddenActivation activation,
+        bool adam, size_t epochs, float lr) {
+    const unsigned int seed = 42;
+    srand(seed);
+    DepthOptimizer training = depth_optimizer(depth_parameters(),
+            use_second_layer, activation);
     AdamState state = adam_state();
 
-    printf("hidden_layers=%d optimizer=%s seed=42 lr=%.3g epochs=%zu\n",
-            use_second_layer ? 2 : 1, adam ? "adam" : "bgd", lr, epochs);
+    printf("hidden_layers=%d hidden=%s optimizer=%s seed=%u "
+            "lr=%.3g epochs=%zu\n",
+            use_second_layer ? 2 : 1,
+            activation == HIDDEN_RELU ? "relu" : "sigmoid",
+            adam ? "adam" : "bgd", seed, lr, epochs);
 
     for (size_t epoch = 0; epoch < epochs; epoch++) {
         DepthLoss loss = depth_backward(&training, xor_inputs, xor_targets,
@@ -88,23 +92,49 @@ static void run_sigmoid_trial(DepthParameters model, bool use_second_layer,
 }
 
 
-static void run_sigmoid_bgd(DepthParameters model, bool use_second_layer) {
-    run_sigmoid_trial(model, use_second_layer, false);
+static void run_sigmoid_bgd(bool use_second_layer) {
+    const size_t epochs = 100;
+    const float lr = 0.1f;
+    run_bce_trial(use_second_layer, HIDDEN_SIGMOID, false, epochs, lr);
 }
 
 
-static void run_sigmoid_adam(DepthParameters model) {
-    run_sigmoid_trial(model, false, true);
+static void run_sigmoid_adam(void) {
+    run_bce_trial(false, HIDDEN_SIGMOID, true, 1000, 0.1f);
+}
+
+
+static void run_relu_adam(void) {
+    run_bce_trial(false, HIDDEN_RELU, true, 1000, 0.1f);
 }
 
 
 int main(void) {
-    run_relu_bgd();
+    enum {
+        RELU_BGD,
+        SIGMOID_BGD,
+        SIGMOID_TWO_LAYERS_BGD,
+        SIGMOID_ADAM,
+        RELU_ADAM
+    } experiment = RELU_ADAM;
 
-    srand(42);
-    DepthParameters model = depth_parameters();
-    run_sigmoid_bgd(model, false);
-    run_sigmoid_bgd(model, true);
-    run_sigmoid_adam(model);
+    switch (experiment) {
+        case RELU_BGD:
+            run_relu_bgd();
+            break;
+        case SIGMOID_BGD:
+            run_sigmoid_bgd(false);
+            break;
+        case SIGMOID_TWO_LAYERS_BGD:
+            run_sigmoid_bgd(true);
+            break;
+        case SIGMOID_ADAM:
+            run_sigmoid_adam();
+            break;
+        case RELU_ADAM:
+            run_relu_adam();
+            break;
+    }
+
     return EXIT_SUCCESS;
 }

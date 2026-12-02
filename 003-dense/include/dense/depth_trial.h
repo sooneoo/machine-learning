@@ -1,5 +1,5 @@
 /** @file depth_trial.h
- *  @brief Compare one and two sigmoid hidden layers on XOR with BCE.
+ *  @brief Compare hidden layers on XOR with a sigmoid output and BCE.
  */
 
 #ifndef DENSE_DEPTH_TRIAL_H
@@ -17,11 +17,18 @@ typedef struct {
     float second_biases[DENSE_HIDDEN_COUNT];
 } DepthParameters;
 
+/** @brief Activation shared by the enabled hidden layers. */
+typedef enum {
+    HIDDEN_SIGMOID,
+    HIDDEN_RELU
+} HiddenActivation;
+
 /** @brief Owned parameters and the last batch gradient. */
 typedef struct {
     DepthParameters model;
     DepthParameters gradient;
     bool use_second_layer;
+    HiddenActivation activation;
 } DepthOptimizer;
 
 /** @brief Both batch metrics evaluated on the same predictions. */
@@ -40,13 +47,15 @@ DepthParameters depth_parameters(void);
 /**
  * @brief Create an optimizer with a value copy and zero batch gradients.
  * @param model Parameters drawn once and shared between comparison runs.
- * @param use_second_layer Whether to insert the second sigmoid hidden layer.
+ * @param use_second_layer Whether to insert the second hidden layer.
+ * @param activation Activation for each hidden layer.
  * @return Optimizer value for the selected depth.
  */
-DepthOptimizer depth_optimizer(DepthParameters model, bool use_second_layer);
+DepthOptimizer depth_optimizer(DepthParameters model, bool use_second_layer,
+        HiddenActivation activation);
 
 /**
- * @brief Predict one sample with the selected sigmoid network.
+ * @brief Predict one sample with the selected network and a sigmoid output.
  * @param self Optimizer with valid, finite model parameters.
  * @param x Two finite input values.
  * @return One sigmoid prediction.

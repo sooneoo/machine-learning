@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 23
+- **Revize:** 24
 - **Stav:** implementováno, vyhodnoceno také srovnání Adamu a BGD
 
 ## Cíl
@@ -623,6 +623,37 @@ Pro skupiny s téměř nulovými skrytými výstupy je malá i derivace
 sigmoidy $h_j(1-h_j)$. Gradient první vrstvy je u těchto vzorků slabý,
 takže se jejich skryté výstupy v tomto běhu oddělují pomalu.
 
+### Adam se skrytou ReLU a sigmoidou
+
+Obě varianty používají síť $2\to2\to1$, výstupní sigmoidu, BCE,
+celou dávku XOR, seed 42, $\eta=0{,}1$ a 1000 epoch.
+Mění se aktivace skryté vrstvy. Na každé platformě začínají obě
+varianty ze stejných vah a biasů. Ve zpětném výpočtu se pro skrytou
+sigmoidu používá faktor $h_j(1-h_j)$. U ReLU je faktor $1$ v kladné
+oblasti a $0$ při nekladném vstupu do aktivace.
+
+![Naměřený vývoj BCE při použití skryté ReLU a sigmoidy v Adamovi](graf-xor-adam-skryta-aktivace.svg)
+
+Svislá osa grafu je logaritmická. Tabulka uvádí výsledek po
+1000 epochách a klasifikaci trénovacích vzorků při prahu $0{,}5$.
+
+| Platforma | Skrytá aktivace | BCE | Polovina MSE | Správně |
+|---|---|---:|---:|---:|
+| Linux x86_64 | Sigmoida | $0{,}346908$ | $0{,}062516$ | 2 ze 4 |
+| Linux x86_64 | ReLU | $0{,}477396$ | $0{,}083333$ | 3 ze 4 |
+| Windows x86_64 | Sigmoida | $0{,}477500$ | $0{,}083346$ | 3 ze 4 |
+| Windows x86_64 | ReLU | $0{,}000245$ | $4{,}67\cdot 10^{-8}$ | 4 ze 4 |
+
+Ve Windows první skrytá ReLU po trénování propouštěla pouze vstup
+$(0,0)$ a druhá pouze $(1,1)$. Oba vstupy s cílem $1$ měly skryté
+výstupy $(0,0)$ a predikci $0{,}99957$. Pro vstupy s cílem $0$ klesla
+predikce pod $0{,}00007$.
+
+V Linuxu propouštěla první skrytá ReLU pouze vstup $(0,0)$, druhá měla
+nulový výstup pro všechny čtyři vstupy. Zbývající tři vzorky se shodnými
+skrytými výstupy dostaly predikci přibližně $2/3$. Polovina MSE proto
+odpovídá hodnotě $1/12$ odvozené pro skupinu s cíli $1,1,0$.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -643,8 +674,10 @@ U sítě s jednou skrytou vrstvou Adam snížil BCE i polovinu MSE
 na obou platformách. Po 100 epochách rozlišil tři vzorky ze čtyř při
 prahu $0{,}5$. Po prodloužení na 1000 epoch se polovina MSE přiblížila
 k hodnotě odpovídající skupinám vstupů s téměř shodnými skrytými
-výstupy. Ani delší běh nerozlišil celé XOR.
-Zjištění platí pro zvolené inicializace, rychlost učení a počet epoch.
+výstupy. S výstupní sigmoidou, skrytou ReLU a Adamem rozlišil Windows
+po 1000 epochách celé XOR. Linuxový běh správně klasifikoval tři
+vzorky ze čtyř. Zjištění platí pro zvolené inicializace, rychlost
+učení a počet epoch.
 Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
@@ -652,8 +685,9 @@ Závěr čeká na odsouhlasení.
 - `src/dense_model.c` obsahuje konstruktor a inferenci.
 - `src/optimizer.c` obsahuje trénovací dopředný výpočet, gradienty
   dávky a aktualizaci modelu.
-- `src/main.c` volá z `main()` původní běh, oba běhy s BGD a sigmoidou
-  a běh s Adamem. Všechny spouští jediný cíl `make exec`.
+- `src/main.c` volá z `main()` jedinou trénovací funkci podle volby
+  `experiment`. Pro srovnání Adamu jsou volby `RELU_ADAM` a
+  `SIGMOID_ADAM`. Zvolený běh spouští `make exec`.
 - `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky.
 - `src/adam.c` obsahuje aktualizaci parametrů podle Adamu.
 - `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
