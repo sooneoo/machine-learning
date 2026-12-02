@@ -226,6 +226,35 @@ static void collect_depth_parameters(DepthParameters *model, float *out[15]) {
 }
 
 
+static bool leaky_relu_negative_branch(char *error, size_t error_size) {
+    const float inputs[][DENSE_INPUT_COUNT] = {{0.0f, 0.0f}};
+    const float targets[] = {1.0f};
+    const DepthParameters initial = {
+        .shared = {
+            .hidden_biases = {-2.0f, 0.0f},
+            .output_weights = {{1.0f, 1.0f}}
+        }
+    };
+    DepthOptimizer relu = depth_optimizer(initial, false, HIDDEN_RELU);
+    DepthOptimizer leaky = depth_optimizer(initial, false, HIDDEN_LEAKY_RELU);
+    depth_backward(&relu, inputs, targets, 1);
+    depth_backward(&leaky, inputs, targets, 1);
+
+    float prediction = depth_forward(&leaky, inputs[0]);
+    float expected = 1.0f / (1.0f + expf(0.02f));
+    float gradient = 0.01f * (prediction - targets[0]);
+    TEST_ASSERT(fabsf(prediction - expected) < 0.000001f,
+            "negative ReLU input must be scaled by the leak");
+    TEST_ASSERT(relu.gradient.shared.hidden_biases[0] == 0.0f,
+            "ReLU must block gradients on negative inputs");
+    TEST_ASSERT(fabsf(leaky.gradient.shared.hidden_biases[0] - gradient)
+            < 0.000001f, "Leaky ReLU must pass gradients on negative inputs");
+    TEST_ASSERT(fabsf(leaky.gradient.shared.hidden_biases[1] - gradient)
+            < 0.000001f, "the optimizer must choose the left slope at zero");
+    return true;
+}
+
+
 static bool depth_gradients(char *error, size_t error_size) {
     DepthParameters initial = {
         .shared = {
@@ -242,7 +271,10 @@ static bool depth_gradients(char *error, size_t error_size) {
         bool use_second_layer;
         HiddenActivation activation;
     } cases[] = {
-        {false, HIDDEN_SIGMOID}, {true, HIDDEN_SIGMOID}, {false, HIDDEN_RELU}
+        {false, HIDDEN_SIGMOID},
+        {true, HIDDEN_SIGMOID},
+        {false, HIDDEN_RELU},
+        {false, HIDDEN_LEAKY_RELU}
     };
 
     for (size_t k = 0; k < sizeof(cases) / sizeof(*cases); k++) {
@@ -355,6 +387,7 @@ int main(void) {
         {"ReLU at zero", relu_at_zero},
         {"update owned model", update_owned_model},
         {"depth comparison: BCE gradients and updates", depth_gradients},
+        {"Leaky ReLU: negative branch", leaky_relu_negative_branch},
         {"Adam zero gradient", adam_zero_gradient},
         {"Adam first two steps", adam_first_two_steps}
     };

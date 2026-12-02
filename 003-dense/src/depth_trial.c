@@ -16,19 +16,35 @@ typedef struct {
     float prediction;
 } DepthForward;
 
+static const float leaky_slope = 0.01f;
+
+
 static float sigmoid(float z) {
     return 1.0f / (1.0f + expf(-z));
 }
 
 
 static float hidden_forward(HiddenActivation activation, float z) {
-    return activation == HIDDEN_RELU ? dense_relu(z) : sigmoid(z);
+    if (activation == HIDDEN_RELU) {
+        return dense_relu(z);
+    }
+
+    if (activation == HIDDEN_LEAKY_RELU) {
+        return z > 0.0f ? z : leaky_slope * z;
+    }
+
+    return sigmoid(z);
 }
 
 
 static float hidden_gradient(HiddenActivation activation, float output) {
     if (activation == HIDDEN_RELU) {
         return output > 0.0f ? 1.0f : 0.0f;
+    }
+
+    if (activation == HIDDEN_LEAKY_RELU) {
+        /* The positive slope preserves the sign. Use the left slope at zero. */
+        return output > 0.0f ? 1.0f : leaky_slope;
     }
 
     return output * (1.0f - output);

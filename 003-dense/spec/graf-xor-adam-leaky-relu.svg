@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="465" viewBox="0 0 960 465" role="img" aria-labelledby="title description">
+<title id="title">XOR: ReLU a Leaky ReLU při 16 inicializacích</title>
+<desc id="description">Průměrná BCE z 16 stejných inicializací na Linuxu a Windows, od 0 do 1000 epoch. Po 1000 epochách je s Leaky ReLU nižší na obou platformách.</desc>
+<rect width="960" height="465" fill="#ffffff"/>
+<g font-family="DejaVu Sans, Arial, sans-serif" fill="#182739">
+<text x="54" y="42" font-size="25" font-weight="bold">XOR: ReLU a Leaky ReLU při 16 inicializacích</text>
+<text x="54" y="70" font-size="15" fill="#44546b">Síť 2–2–1, výstupní sigmoida, Adam, lr = 0,1 · průměrná BCE</text>
+<text x="92" y="106" font-size="16" font-weight="bold">Linux x86_64</text>
+<path d="M92 357.0H442" stroke="#dbe2ea"/>
+<text x="82" y="361.0" text-anchor="end" font-size="13">0,0</text>
+<path d="M92 310.2H442" stroke="#dbe2ea"/>
+<text x="82" y="314.2" text-anchor="end" font-size="13">0,2</text>
+<path d="M92 263.4H442" stroke="#dbe2ea"/>
+<text x="82" y="267.4" text-anchor="end" font-size="13">0,4</text>
+<path d="M92 216.6H442" stroke="#dbe2ea"/>
+<text x="82" y="220.6" text-anchor="end" font-size="13">0,6</text>
+<path d="M92 169.8H442" stroke="#dbe2ea"/>
+<text x="82" y="173.8" text-anchor="end" font-size="13">0,8</text>
+<path d="M92 123.0H442" stroke="#dbe2ea"/>
+<text x="82" y="127.0" text-anchor="end" font-size="13">1,0</text>
+<path d="M92.0 123V361" stroke="#dbe2ea"/>
+<text x="92.0" y="380" text-anchor="middle" font-size="13">0</text>
+<path d="M179.5 123V361" stroke="#dbe2ea"/>
+<text x="179.5" y="380" text-anchor="middle" font-size="13">250</text>
+<path d="M267.0 123V361" stroke="#dbe2ea"/>
+<text x="267.0" y="380" text-anchor="middle" font-size="13">500</text>
+<path d="M354.5 123V361" stroke="#dbe2ea"/>
+<text x="354.5" y="380" text-anchor="middle" font-size="13">750</text>
+<path d="M442.0 123V361" stroke="#dbe2ea"/>
+<text x="442.0" y="380" text-anchor="middle" font-size="13">1000</text>
+<path d="M92 123V357H442" fill="none" stroke="#66758b"/>
+<text x="267.0" y="405" text-anchor="middle" font-size="14">Dokončené epochy</text>
+<polyline points="92.00,125.50 95.50,193.37 109.50,234.00 127.00,259.76 179.50,260.45 267.00,260.53 354.50,260.57 442.00,260.57" fill="none" stroke="#204b84" stroke-width="2.6"/>
+<circle cx="92.00" cy="125.50" r="2.8" fill="#204b84"/>
+<circle cx="95.50" cy="193.37" r="2.8" fill="#204b84"/>
+<circle cx="109.50" cy="234.00" r="2.8" fill="#204b84"/>
+<circle cx="127.00" cy="259.76" r="2.8" fill="#204b84"/>
+<circle cx="179.50" cy="260.45" r="2.8" fill="#204b84"/>
+<circle cx="267.00" cy="260.53" r="2.8" fill="#204b84"/>
+<circle cx="354.50" cy="260.57" r="2.8" fill="#204b84"/>
+<circle cx="442.00" cy="260.57" r="2.8" fill="#204b84"/>
+<polyline points="92.00,125.50 95.50,193.35 109.50,233.33 127.00,261.53 179.50,267.61 267.00,286.61 354.50,308.16 442.00,314.80" fill="none" stroke="#a33b1f" stroke-width="2.6" stroke-dasharray="7 4"/>
+<circle cx="92.00" cy="125.50" r="2.8" fill="#a33b1f"/>
+<circle cx="95.50" cy="193.35" r="2.8" fill="#a33b1f"/>
+<circle cx="109.50" cy="233.33" r="2.8" fill="#a33b1f"/>
+<circle cx="127.00" cy="261.53" r="2.8" fill="#a33b1f"/>
+<circle cx="179.50" cy="267.61" r="2.8" fill="#a33b1f"/>
+<circle cx="267.00" cy="286.61" r="2.8" fill="#a33b1f"/>
+<circle cx="354.50" cy="308.16" r="2.8" fill="#a33b1f"/>
+<circle cx="442.00" cy="314.80" r="2.8" fill="#a33b1f"/>
+<text x="562" y="106" font-size="16" font-weight="bold">Windows x86_64</text>
+<path d="M562 357.0H912" stroke="#dbe2ea"/>
+<text x="552" y="361.0" text-anchor="end" font-size="13">0,0</text>
+<path d="M562 310.2H912" stroke="#dbe2ea"/>
+<text x="552" y="314.2" text-anchor="end" font-size="13">0,2</text>
+<path d="M562 263.4H912" stroke="#dbe2ea"/>
+<text x="552" y="267.4" text-anchor="end" font-size="13">0,4</text>
+<path d="M562 216.6H912" stroke="#dbe2ea"/>
+<text x="552" y="220.6" text-anchor="end" font-size="13">0,6</text>
+<path d="M562 169.8H912" stroke="#dbe2ea"/>
+<text x="552" y="173.8" text-anchor="end" font-size="13">0,8</text>
+<path d="M562 123.0H912" stroke="#dbe2ea"/>
+<text x="552" y="127.0" text-anchor="end" font-size="13">1,0</text>
+<path d="M562.0 123V361" stroke="#dbe2ea"/>
+<text x="562.0" y="380" text-anchor="middle" font-size="13">0</text>
+<path d="M649.5 123V361" stroke="#dbe2ea"/>
+<text x="649.5" y="380" text-anchor="middle" font-size="13">250</text>
+<path d="M737.0 123V361" stroke="#dbe2ea"/>
+<text x="737.0" y="380" text-anchor="middle" font-size="13">500</text>
+<path d="M824.5 123V361" stroke="#dbe2ea"/>
+<text x="824.5" y="380" text-anchor="middle" font-size="13">750</text>
+<path d="M912.0 123V361" stroke="#dbe2ea"/>
+<text x="912.0" y="380" text-anchor="middle" font-size="13">1000</text>
+<path d="M562 123V357H912" fill="none" stroke="#66758b"/>
+<text x="737.0" y="405" text-anchor="middle" font-size="14">Dokončené epochy</text>
+<polyline points="562.00,125.50 565.50,193.37 579.50,234.00 597.00,259.76 649.50,260.45 737.00,260.53 824.50,260.57 912.00,260.57" fill="none" stroke="#204b84" stroke-width="2.6"/>
+<circle cx="562.00" cy="125.50" r="2.8" fill="#204b84"/>
+<circle cx="565.50" cy="193.37" r="2.8" fill="#204b84"/>
+<circle cx="579.50" cy="234.00" r="2.8" fill="#204b84"/>
+<circle cx="597.00" cy="259.76" r="2.8" fill="#204b84"/>
+<circle cx="649.50" cy="260.45" r="2.8" fill="#204b84"/>
+<circle cx="737.00" cy="260.53" r="2.8" fill="#204b84"/>
+<circle cx="824.50" cy="260.57" r="2.8" fill="#204b84"/>
+<circle cx="912.00" cy="260.57" r="2.8" fill="#204b84"/>
+<polyline points="562.00,125.50 565.50,193.35 579.50,233.33 597.00,261.53 649.50,267.61 737.00,286.61 824.50,308.17 912.00,314.81" fill="none" stroke="#a33b1f" stroke-width="2.6" stroke-dasharray="7 4"/>
+<circle cx="562.00" cy="125.50" r="2.8" fill="#a33b1f"/>
+<circle cx="565.50" cy="193.35" r="2.8" fill="#a33b1f"/>
+<circle cx="579.50" cy="233.33" r="2.8" fill="#a33b1f"/>
+<circle cx="597.00" cy="261.53" r="2.8" fill="#a33b1f"/>
+<circle cx="649.50" cy="267.61" r="2.8" fill="#a33b1f"/>
+<circle cx="737.00" cy="286.61" r="2.8" fill="#a33b1f"/>
+<circle cx="824.50" cy="308.17" r="2.8" fill="#a33b1f"/>
+<circle cx="912.00" cy="314.81" r="2.8" fill="#a33b1f"/>
+<path d="M354 435h29" stroke="#204b84" stroke-width="2.6"/>
+<text x="392" y="440" font-size="14">ReLU</text>
+<path d="M478 435h29" stroke="#a33b1f" stroke-width="2.6" stroke-dasharray="7 4"/>
+<text x="516" y="440" font-size="14">Leaky ReLU (0,01)</text>
+</g>
+</svg>

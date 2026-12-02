@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 24
-- **Stav:** implementováno, vyhodnoceno také srovnání Adamu a BGD
+- **Revize:** 25
+- **Stav:** implementováno, vyhodnoceno párové srovnání ReLU a Leaky ReLU
 
 ## Cíl
 
@@ -654,6 +654,46 @@ nulový výstup pro všechny čtyři vstupy. Zbývající tři vzorky se shodný
 skrytými výstupy dostaly predikci přibližně $2/3$. Polovina MSE proto
 odpovídá hodnotě $1/12$ odvozené pro skupinu s cíli $1,1,0$.
 
+### ReLU a Leaky ReLU se shodnými inicializacemi
+
+Leaky ReLU propouští část gradientu i v záporné oblasti. Se sklonem
+$\alpha=0{,}01$ má tvar
+
+$$
+f_\alpha(z)=
+\begin{cases}
+z,& z>0,\\
+\alpha z,& z\leq 0.
+\end{cases}
+$$
+
+Derivace je $1$ pro $z>0$ a $\alpha$ pro $z<0$. V bodě $z=0$
+derivace neexistuje a zpětný výpočet používá levou hodnotu $\alpha$.
+V řetězcovém pravidle se mění pouze faktor skryté aktivace.
+
+Každá aktivace trénovala síť $2\to2\to1$ ze stejných 16 sad vah a biasů
+na Linuxu i Windows. Pro shodu parametrů používá Runner jen pro toto
+srovnání 32bitový lineární kongruenční generátor se seedem 42.
+Z horních 24 bitů vznikají hodnoty v $[0,1)$, devět na sadu.
+Každý běh začal s prázdným stavem Adamu. Zachoval výstupní sigmoidu,
+BCE, $\eta=0{,}1$ a jednu aktualizaci nad celou tabulkou XOR v každé
+z 1000 epoch. Za úspěch se počítá správná klasifikace všech čtyř
+vstupů, přičemž predikce alespoň $0{,}5$ znamená třídu $1$.
+
+![Průměrná BCE z 16 běhů s ReLU a Leaky ReLU na obou platformách](graf-xor-adam-leaky-relu.svg)
+
+| Platforma | ReLU: úspěšné běhy | ReLU: průměrná BCE | Leaky ReLU: úspěšné běhy | Leaky ReLU: průměrná BCE |
+|---|---:|---:|---:|---:|
+| Linux x86_64 | 4/16 | $0{,}41208$ | 12/16 | $0{,}18033$ |
+| Windows x86_64 | 4/16 | $0{,}41208$ | 12/16 | $0{,}18030$ |
+
+Úspěšné byly na obou platformách stejné sady. Ve čtyřech případech
+uspěly obě aktivace, v osmi pouze Leaky ReLU a ve čtyřech selhaly
+obě. V těchto čtyřech případech obě varianty dávaly predikce blízko
+$0{,}5$ a BCE zůstala u $\ln 2\approx 0{,}69315$. U všech úspěšných
+běhů s Leaky ReLU byla každá predikce od klasifikačního prahu vzdálená
+alespoň $0{,}446$.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -678,6 +718,14 @@ výstupy. S výstupní sigmoidou, skrytou ReLU a Adamem rozlišil Windows
 po 1000 epochách celé XOR. Linuxový běh správně klasifikoval tři
 vzorky ze čtyř. Zjištění platí pro zvolené inicializace, rychlost
 učení a počet epoch.
+
+Při shodných 16 inicializacích se s Leaky ReLU a Adamem podařilo
+naučit XOR ve třech čtvrtinách běhů, s ReLU v jedné čtvrtině.
+Rozdíl se projevil na obou platformách. U čtyř společných neúspěchů
+zůstaly predikce blízko rozhodovacího prahu i s nenulovým sklonem
+v záporné oblasti. Výsledek platí pro tento výběr inicializací
+a rozpočet 1000 epoch.
+
 Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
@@ -686,12 +734,14 @@ Závěr čeká na odsouhlasení.
 - `src/optimizer.c` obsahuje trénovací dopředný výpočet, gradienty
   dávky a aktualizaci modelu.
 - `src/main.c` volá z `main()` jedinou trénovací funkci podle volby
-  `experiment`. Pro srovnání Adamu jsou volby `RELU_ADAM` a
-  `SIGMOID_ADAM`. Zvolený běh spouští `make exec`.
-- `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky.
+  `experiment`. Párové srovnání spouštějí volby `RELU_ADAM_STUDY`
+  a `LEAKY_RELU_ADAM_STUDY` přes `make exec`.
+- `src/depth_trial.c` počítá predikce, BCE a gradienty pro obě hloubky
+  a používá zvolenou skrytou aktivaci.
 - `src/adam.c` obsahuje aktualizaci parametrů podle Adamu.
 - `tests/main.c` ověřuje inicializaci, přesný model XOR, gradienty
-  numerickou derivací, konvenci ReLU v nule a aktualizaci parametrů.
+  numerickou derivací, chování ReLU a Leaky ReLU v záporné oblasti
+  a v nule a aktualizaci parametrů.
 
 ## Slovník
 
@@ -703,6 +753,8 @@ Závěr čeká na odsouhlasení.
   po ReLU vstupují do jediného výstupního neuronu.
 - **Bias:** Vlastní přičítaná hodnota neuronu před aktivací.
 - **ReLU:** Aktivace, která záporné a nulové hodnoty převádí na nulu.
+- **Leaky ReLU:** Varianta ReLU, která v záporné oblasti propouští
+  vstup i gradient v poměru $\alpha=0{,}01$.
 - **Sigmoida:** Aktivace, která převádí $z_2$ na hodnotu mezi $0$ a $1$.
   Ve srovnávacích bězích se používá na výstupu i ve skryté vrstvě.
 - **MSE:** Průměr čtverců rozdílů mezi predikcí a cílem. Polovinu MSE

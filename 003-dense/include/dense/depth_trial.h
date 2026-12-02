@@ -20,7 +20,8 @@ typedef struct {
 /** @brief Activation shared by the enabled hidden layers. */
 typedef enum {
     HIDDEN_SIGMOID,
-    HIDDEN_RELU
+    HIDDEN_RELU,
+    HIDDEN_LEAKY_RELU
 } HiddenActivation;
 
 /** @brief Owned parameters and the last batch gradient. */
