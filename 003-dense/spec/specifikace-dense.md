@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 4
+- **Revize:** pracovní návrh 5
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -54,26 +54,7 @@ $$
      =\rho\bigl(W\,\rho(V\mathbf{x}+\mathbf b_1)+b_2\bigr).
 $$
 
-~~~mermaid
-flowchart LR
-    subgraph Inputs["Vstupy"]
-        x1["x₁"]
-        x2["x₂"]
-    end
-    subgraph Hidden["Skrytá vrstva"]
-        h1["Neuron 1 · ReLU · h₁"]
-        h2["Neuron 2 · ReLU · h₂"]
-    end
-    subgraph Output["Výstupní vrstva"]
-        y["Neuron · ReLU · ŷ"]
-    end
-    x1 --> h1
-    x1 --> h2
-    x2 --> h1
-    x2 --> h2
-    h1 --> y
-    h2 --> y
-~~~
+![Architektura sítě XOR se dvěma vstupy, dvěma skrytými neurony a jedním výstupním neuronem](architektura-site-xor.svg)
 
 Každá šipka odpovídá jedné váze. Každý neuron má také vlastní bias.
 ReLU ve skryté vrstvě umožňuje řešit XOR. Bez této aktivace by se obě

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="494"
+     viewBox="0 0 960 494" role="img" aria-labelledby="title description">
+  <title id="title">Neuronová síť pro XOR</title>
+  <desc id="description">Dva vstupy jsou plně propojené se dvěma skrytými neurony.
+    Oba skryté neurony vedou do jednoho výstupního neuronu. Každý neuron
+    má vlastní bias a aktivaci ReLU. Výstupem je jediná predikce.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4"
+            orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0 L8 4 L0 8 Z" fill="#62748c"/>
+    </marker>
+    <style>
+      text { font-family: "Segoe UI", "DejaVu Sans", sans-serif; fill: #16263e; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #46566d; }
+      .heading { font-size: 17px; font-weight: 650; }
+      .symbol { font-size: 28px; font-weight: 650; }
+      .activation { font-size: 13px; font-weight: 650; }
+      .bias { font-size: 14px; fill: #46566d; }
+      .edge { stroke: #62748c; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .weight-label { font-size: 15px; font-weight: 650; fill: #364961; }
+      .flow { font-size: 14px; font-weight: 600; fill: #46566d; }
+    </style>
+  </defs>
+
+  <rect x="1" y="1" width="958" height="492" rx="22" fill="#fff" stroke="#dce4ee"/>
+  <text x="34" y="54" class="title">Neuronová síť pro XOR</text>
+  <text x="34" y="80" class="subtitle">Dopředné vyhodnocení jednoho vzorku · 2 → 2 → 1</text>
+  <path d="M34 99 H926" stroke="#e0e7f0"/>
+
+  <rect x="34" y="117" width="184" height="305" rx="16" fill="#f1f7ff" stroke="#d3e2f5"/>
+  <rect x="388" y="117" width="184" height="305" rx="16" fill="#f6f2ff" stroke="#e0d7f5"/>
+  <rect x="742" y="117" width="184" height="305" rx="16" fill="#eef9f4" stroke="#cfe9dc"/>
+  <g text-anchor="middle" class="heading">
+    <text x="126" y="148">Vstupy</text>
+    <text x="480" y="148">Skrytá vrstva</text>
+    <text x="834" y="148">Výstupní vrstva</text>
+  </g>
+
+  <g class="edge">
+    <path d="M153 207 C246 177 361 177 445 207"/>
+    <path d="M153 226 C252 242 352 319 445 328"/>
+    <path d="M153 324 C252 307 352 232 445 222"/>
+    <path d="M153 343 C246 373 361 373 445 343"/>
+    <path d="M516 216 C624 216 681 234 795 262"/>
+    <path d="M516 334 C624 334 681 316 795 288"/>
+  </g>
+
+  <g text-anchor="middle">
+    <circle cx="126" cy="216" r="30" fill="#fff" stroke="#3567a2" stroke-width="2"/>
+    <circle cx="126" cy="334" r="30" fill="#fff" stroke="#3567a2" stroke-width="2"/>
+    <text x="126" y="225" class="symbol">x₁</text>
+    <text x="126" y="343" class="symbol">x₂</text>
+
+    <circle cx="480" cy="216" r="36" fill="#fff" stroke="#7049a7" stroke-width="2"/>
+    <circle cx="480" cy="334" r="36" fill="#fff" stroke="#7049a7" stroke-width="2"/>
+    <text x="480" y="218" class="symbol">h₁</text>
+    <text x="480" y="237" class="activation">ReLU</text>
+    <text x="480" y="273" class="bias">bias b<tspan baseline-shift="sub" font-size="10">1,1</tspan></text>
+    <text x="480" y="336" class="symbol">h₂</text>
+    <text x="480" y="355" class="activation">ReLU</text>
+    <text x="480" y="391" class="bias">bias b<tspan baseline-shift="sub" font-size="10">1,2</tspan></text>
+
+    <circle cx="834" cy="275" r="40" fill="#fff" stroke="#267955" stroke-width="2"/>
+    <text x="834" y="277" class="symbol">ŷ</text>
+    <text x="834" y="296" class="activation">ReLU</text>
+    <text x="834" y="337" class="bias">bias b₂</text>
+    <text x="834" y="366" class="bias">Predikce</text>
+  </g>
+
+  <g class="weight-label" text-anchor="middle">
+    <text x="289" y="174">V₁₁</text>
+    <text x="252" y="245">V₂₁</text>
+    <text x="229" y="318">V₁₂</text>
+    <text x="289" y="387">V₂₂</text>
+    <text x="660" y="217">W₁₁</text>
+    <text x="660" y="348">W₁₂</text>
+  </g>
+
+  <path d="M454 454 H516" class="edge"/>
+  <text x="437" y="459" text-anchor="end" class="flow">Směr výpočtu</text>
+  <text x="533" y="459" class="flow">Šipka představuje jednu váhu</text>
+</svg>
