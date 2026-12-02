@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 19
+- **Revize:** 20
 - **Stav:** implementováno, porovnány aktivace, ztráty a hloubka sítě
 
 ## Cíl
@@ -519,6 +519,47 @@ Se dvěma skrytými vrstvami ležely na obou platformách všechny čtyři
 predikce těsně nad $0{,}5$. Vložená vrstva zvýšila počet parametrů
 z 9 na 15 a přidala dvě vyhodnocení sigmoidy na vzorek.
 
+## Návrh srovnání Adamu s dávkovým gradientním sestupem
+
+Srovnání používá síť $2\to2\to1$ se sigmoidou ve skryté i výstupní
+vrstvě. Obě varianty používají BCE, celou dávku XOR, stejné počáteční
+parametry ze seedu 42 na dané platformě, $100$ epoch a rychlost učení
+$\eta=0{,}1$. Každá epocha poskytne jeden průměrný gradient dávky a
+jednu aktualizaci parametrů.
+
+### Pravidlo aktualizace
+
+Pro parametr $p$ a jeho průměrný gradient $g_{p,t}$ v kroku $t$
+budeme počítat Adam podle [algoritmu 1 Kingmy a Baa](https://arxiv.org/pdf/1412.6980#page=2).
+
+$$
+\begin{aligned}
+m_{p,t} &= \beta_1m_{p,t-1}+(1-\beta_1)g_{p,t},\\
+v_{p,t} &= \beta_2v_{p,t-1}+(1-\beta_2)g_{p,t}^2,\\
+\hat m_{p,t} &= \frac{m_{p,t}}{1-\beta_1^t},\qquad
+\hat v_{p,t} = \frac{v_{p,t}}{1-\beta_2^t},\\
+p_t &= p_{t-1}-\eta\,
+      \frac{\hat m_{p,t}}{\sqrt{\hat v_{p,t}}+\varepsilon}.
+\end{aligned}
+$$
+
+Navrhujeme $\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
+Oba momenty začínají na nule a $t$ roste jednou za dávku. Do druhého
+momentu vstupuje čtverec průměrného gradientu dávky.
+
+### Provedení a ověření
+
+Srovnávací program použije stejný výpočet BCE a gradientu pro obě
+metody. Adam bude mít samostatný trénovací stav s prvním a druhým
+momentem pro šest vah a tři biasy a s údaji pro korekci momentů.
+Jeho aktualizace vyžaduje také odmocninu a dělení pro každý parametr.
+
+Pro kontrolu použijeme ručně spočítané první dva kroky a případ nulových
+počátečních gradientů. Po běhu porovnáme vývoj BCE, závěrečnou polovinu
+MSE a predikce všech čtyř vstupů. Stejné $\eta$ drží zadanou podmínku
+pokusu, ale různé metody z něj odvozují různé velikosti kroků.
+Návrh čeká na schválení implementace.
+
 ## Závěr
 
 S výstupní ReLU se ztráta za 100 epoch přiblížila k minimu afinního
@@ -570,3 +611,5 @@ Závěr čeká na odsouhlasení.
 - **Epocha:** Jeden průchod všemi čtyřmi trénovacími vzorky XOR.
 - **BGD:** Dávkový gradientní sestup, který aktualizuje parametry jednou
   na konci epochy podle průměrného gradientu celé trénovací množiny.
+- **Adam:** Metoda aktualizace parametrů, která pro každou váhu a bias
+  používá průběžný průměr gradientů a průběžný průměr jejich čtverců.
