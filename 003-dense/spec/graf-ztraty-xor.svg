@@ -1,64 +1,112 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="780" height="438" viewBox="0 0 780 438" role="img" aria-labelledby="title description">
-<title id="title">První trénovací běh sítě XOR</title>
-<desc id="description">Naměřená polovina MSE na Linuxu a Windows od inicializace po desátou epochu, s vyznačenou nejnižší ztrátou afinního modelu.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="438" viewBox="0 0 960 438" role="img" aria-labelledby="title description">
+<title id="title">Vývoj ztráty při trénování XOR</title>
+<desc id="description">Naměřená polovina MSE na Linuxu a Windows. První panel ukazuje 0 až 10 epoch a druhý 10 až 100 epoch. Obě křivky se blíží afinnímu minimu 0,125.</desc>
 <style>text{font-family:"Segoe UI","DejaVu Sans",sans-serif;fill:#25344a}.tick{font-size:13px}.axis{font-size:14px;font-weight:600}.grid{stroke:#dbe4ef;stroke-width:1}</style>
-<rect x="1" y="1" width="778" height="436" rx="18" fill="#ffffff" stroke="#dbe4ef"/>
+<rect x="1" y="1" width="958" height="436" rx="18" fill="#ffffff" stroke="#dbe4ef"/>
 <text x="35" y="39" font-size="24" font-weight="700">Vývoj ztráty při trénování XOR</text>
-<text x="35" y="64" font-size="14">BGD · 4 vzorky · seed 42 · lr = 0,1 · 10 epoch</text>
-<rect x="78" y="86" width="644" height="258" fill="#f8fafc" stroke="#dbe4ef"/>
-<path class="grid" d="M78.0 86 V344"/>
+<text x="35" y="63" font-size="14">BGD · 4 vzorky · seed 42 · lr = 0,1 · 100 epoch</text>
+<text x="264" y="90" class="axis" text-anchor="middle">Prvních 10 epoch</text>
+<rect x="78" y="106" width="372" height="238" fill="#f8fafc" stroke="#dbe4ef"/>
+<path class="grid" d="M78.0 106 V344"/>
 <text class="tick" x="78.0" y="364" text-anchor="middle">0</text>
-<path class="grid" d="M206.8 86 V344"/>
-<text class="tick" x="206.8" y="364" text-anchor="middle">2</text>
-<path class="grid" d="M335.6 86 V344"/>
-<text class="tick" x="335.6" y="364" text-anchor="middle">4</text>
-<path class="grid" d="M464.4 86 V344"/>
-<text class="tick" x="464.4" y="364" text-anchor="middle">6</text>
-<path class="grid" d="M593.2 86 V344"/>
-<text class="tick" x="593.2" y="364" text-anchor="middle">8</text>
-<path class="grid" d="M722.0 86 V344"/>
-<text class="tick" x="722.0" y="364" text-anchor="middle">10</text>
-<path class="grid" d="M78 344.0 H722"/>
+<path class="grid" d="M152.4 106 V344"/>
+<text class="tick" x="152.4" y="364" text-anchor="middle">2</text>
+<path class="grid" d="M226.8 106 V344"/>
+<text class="tick" x="226.8" y="364" text-anchor="middle">4</text>
+<path class="grid" d="M301.2 106 V344"/>
+<text class="tick" x="301.2" y="364" text-anchor="middle">6</text>
+<path class="grid" d="M375.6 106 V344"/>
+<text class="tick" x="375.6" y="364" text-anchor="middle">8</text>
+<path class="grid" d="M450.0 106 V344"/>
+<text class="tick" x="450.0" y="364" text-anchor="middle">10</text>
+<path class="grid" d="M78 344.0 H450"/>
 <text class="tick" x="68" y="348.0" text-anchor="end">0,1</text>
-<path class="grid" d="M78 286.7 H722"/>
-<text class="tick" x="68" y="290.7" text-anchor="end">0,2</text>
-<path class="grid" d="M78 229.3 H722"/>
-<text class="tick" x="68" y="233.3" text-anchor="end">0,3</text>
-<path class="grid" d="M78 172.0 H722"/>
-<text class="tick" x="68" y="176.0" text-anchor="end">0,4</text>
-<path class="grid" d="M78 114.7 H722"/>
-<text class="tick" x="68" y="118.7" text-anchor="end">0,5</text>
-<path d="M78 329.7 H722" stroke="#63738a" stroke-dasharray="4 4"/>
-<polyline points="78.00,103.75 142.40,239.59 206.80,286.67 271.20,306.59 335.60,315.89 400.00,320.51 464.40,322.92 528.80,324.23 593.20,324.98 657.60,325.44 722.00,325.73" fill="none" stroke="#2659a3" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="78.00" cy="103.75" r="3" fill="#2659a3"/>
-<circle cx="142.40" cy="239.59" r="3" fill="#2659a3"/>
-<circle cx="206.80" cy="286.67" r="3" fill="#2659a3"/>
-<circle cx="271.20" cy="306.59" r="3" fill="#2659a3"/>
-<circle cx="335.60" cy="315.89" r="3" fill="#2659a3"/>
-<circle cx="400.00" cy="320.51" r="3" fill="#2659a3"/>
-<circle cx="464.40" cy="322.92" r="3" fill="#2659a3"/>
-<circle cx="528.80" cy="324.23" r="3" fill="#2659a3"/>
-<circle cx="593.20" cy="324.98" r="3" fill="#2659a3"/>
-<circle cx="657.60" cy="325.44" r="3" fill="#2659a3"/>
-<circle cx="722.00" cy="325.73" r="3" fill="#2659a3"/>
-<polyline points="78.00,285.27 142.40,306.55 206.80,317.29 271.20,322.89 335.60,325.87 400.00,327.49 464.40,328.37 528.80,328.85 593.20,329.12 657.60,329.27 722.00,329.35" fill="none" stroke="#9d3e2d" stroke-width="2.5" stroke-linejoin="round"/>
-<circle cx="78.00" cy="285.27" r="3" fill="#9d3e2d"/>
-<circle cx="142.40" cy="306.55" r="3" fill="#9d3e2d"/>
-<circle cx="206.80" cy="317.29" r="3" fill="#9d3e2d"/>
-<circle cx="271.20" cy="322.89" r="3" fill="#9d3e2d"/>
-<circle cx="335.60" cy="325.87" r="3" fill="#9d3e2d"/>
-<circle cx="400.00" cy="327.49" r="3" fill="#9d3e2d"/>
-<circle cx="464.40" cy="328.37" r="3" fill="#9d3e2d"/>
-<circle cx="528.80" cy="328.85" r="3" fill="#9d3e2d"/>
-<circle cx="593.20" cy="329.12" r="3" fill="#9d3e2d"/>
-<circle cx="657.60" cy="329.27" r="3" fill="#9d3e2d"/>
-<circle cx="722.00" cy="329.35" r="3" fill="#9d3e2d"/>
-<text x="400" y="385" class="axis" text-anchor="middle">Dokončené epochy</text>
-<text x="27" y="215" class="axis" text-anchor="middle" transform="rotate(-90 27 215)">Ztráta J (polovina MSE)</text>
-<path d="M82 410 h23" stroke="#2659a3" stroke-width="2"/>
-<text x="114" y="415" font-size="13">Linux x86_64</text>
-<path d="M252 410 h23" stroke="#9d3e2d" stroke-width="2"/>
-<text x="284" y="415" font-size="13">Windows x86_64</text>
-<path d="M450 410 h23" stroke="#63738a" stroke-width="2" stroke-dasharray="4 4"/>
-<text x="482" y="415" font-size="13">Minimum afinního modelu: 0,125</text>
+<path class="grid" d="M78 291.1 H450"/>
+<text class="tick" x="68" y="295.1" text-anchor="end">0,2</text>
+<path class="grid" d="M78 238.2 H450"/>
+<text class="tick" x="68" y="242.2" text-anchor="end">0,3</text>
+<path class="grid" d="M78 185.3 H450"/>
+<text class="tick" x="68" y="189.3" text-anchor="end">0,4</text>
+<path class="grid" d="M78 132.4 H450"/>
+<text class="tick" x="68" y="136.4" text-anchor="end">0,5</text>
+<path d="M78 330.8 H450" stroke="#63738a" stroke-dasharray="4 4"/>
+<polyline points="78.00,122.37 115.20,247.68 152.40,291.12 189.60,309.49 226.80,318.07 264.00,322.34 301.20,324.56 338.40,325.77 375.60,326.46 412.80,326.88 450.00,327.15" fill="none" stroke="#2659a3" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="78.00" cy="122.37" r="2.8" fill="#2659a3"/>
+<circle cx="115.20" cy="247.68" r="2.8" fill="#2659a3"/>
+<circle cx="152.40" cy="291.12" r="2.8" fill="#2659a3"/>
+<circle cx="189.60" cy="309.49" r="2.8" fill="#2659a3"/>
+<circle cx="226.80" cy="318.07" r="2.8" fill="#2659a3"/>
+<circle cx="264.00" cy="322.34" r="2.8" fill="#2659a3"/>
+<circle cx="301.20" cy="324.56" r="2.8" fill="#2659a3"/>
+<circle cx="338.40" cy="325.77" r="2.8" fill="#2659a3"/>
+<circle cx="375.60" cy="326.46" r="2.8" fill="#2659a3"/>
+<circle cx="412.80" cy="326.88" r="2.8" fill="#2659a3"/>
+<circle cx="450.00" cy="327.15" r="2.8" fill="#2659a3"/>
+<polyline points="78.00,289.82 115.20,309.46 152.40,319.36 189.60,324.52 226.80,327.28 264.00,328.77 301.20,329.58 338.40,330.02 375.60,330.27 412.80,330.41 450.00,330.49" fill="none" stroke="#9d3e2d" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="78.00" cy="289.82" r="2.8" fill="#9d3e2d"/>
+<circle cx="115.20" cy="309.46" r="2.8" fill="#9d3e2d"/>
+<circle cx="152.40" cy="319.36" r="2.8" fill="#9d3e2d"/>
+<circle cx="189.60" cy="324.52" r="2.8" fill="#9d3e2d"/>
+<circle cx="226.80" cy="327.28" r="2.8" fill="#9d3e2d"/>
+<circle cx="264.00" cy="328.77" r="2.8" fill="#9d3e2d"/>
+<circle cx="301.20" cy="329.58" r="2.8" fill="#9d3e2d"/>
+<circle cx="338.40" cy="330.02" r="2.8" fill="#9d3e2d"/>
+<circle cx="375.60" cy="330.27" r="2.8" fill="#9d3e2d"/>
+<circle cx="412.80" cy="330.41" r="2.8" fill="#9d3e2d"/>
+<circle cx="450.00" cy="330.49" r="2.8" fill="#9d3e2d"/>
+<text x="739" y="90" class="axis" text-anchor="middle">Od 10. do 100. epochy</text>
+<rect x="554" y="106" width="370" height="238" fill="#f8fafc" stroke="#dbe4ef"/>
+<path class="grid" d="M554.0 106 V344"/>
+<text class="tick" x="554.0" y="364" text-anchor="middle">10</text>
+<path class="grid" d="M615.7 106 V344"/>
+<text class="tick" x="615.7" y="364" text-anchor="middle">25</text>
+<path class="grid" d="M677.3 106 V344"/>
+<text class="tick" x="677.3" y="364" text-anchor="middle">40</text>
+<path class="grid" d="M739.0 106 V344"/>
+<text class="tick" x="739.0" y="364" text-anchor="middle">55</text>
+<path class="grid" d="M800.7 106 V344"/>
+<text class="tick" x="800.7" y="364" text-anchor="middle">70</text>
+<path class="grid" d="M862.3 106 V344"/>
+<text class="tick" x="862.3" y="364" text-anchor="middle">85</text>
+<path class="grid" d="M924.0 106 V344"/>
+<text class="tick" x="924.0" y="364" text-anchor="middle">100</text>
+<path class="grid" d="M554 329.1 H924"/>
+<text class="tick" x="544" y="333.1" text-anchor="end">0,125</text>
+<path class="grid" d="M554 269.6 H924"/>
+<text class="tick" x="544" y="273.6" text-anchor="end">0,127</text>
+<path class="grid" d="M554 210.1 H924"/>
+<text class="tick" x="544" y="214.1" text-anchor="end">0,129</text>
+<path class="grid" d="M554 150.6 H924"/>
+<text class="tick" x="544" y="154.6" text-anchor="end">0,131</text>
+<path d="M554 329.1 H924" stroke="#63738a" stroke-dasharray="4 4"/>
+<polyline points="554.00,125.08 558.11,136.05 562.22,144.54 566.33,151.60 570.44,157.81 574.56,163.48 578.67,168.77 582.78,173.79 586.89,178.59 591.00,183.20 595.11,187.64 599.22,191.93 603.33,196.08 607.44,200.09 611.56,203.97 615.67,207.73 619.78,211.36 623.89,214.89 628.00,218.30 632.11,221.60 636.22,224.80 640.33,227.90 644.44,230.90 648.56,233.81 652.67,236.63 656.78,239.37 660.89,242.01 665.00,244.58 669.11,247.07 673.22,249.49 677.33,251.83 681.44,254.10 685.56,256.30 689.67,258.43 693.78,260.50 697.89,262.51 702.00,264.46 706.11,266.35 710.22,268.18 714.33,269.96 718.44,271.68 722.56,273.36 726.67,274.98 730.78,276.56 734.89,278.09 739.00,279.57 743.11,281.01 747.22,282.41 751.33,283.77 755.44,285.08 759.56,286.36 763.67,287.60 767.78,288.81 771.89,289.98 776.00,291.11 780.11,292.21 784.22,293.28 788.33,294.32 792.44,295.33 796.56,296.31 800.67,297.26 804.78,298.18 808.89,299.08 813.00,299.95 817.11,300.79 821.22,301.61 825.33,302.41 829.44,303.18 833.56,303.93 837.67,304.66 841.78,305.37 845.89,306.05 850.00,306.72 854.11,307.37 858.22,308.00 862.33,308.61 866.44,309.20 870.56,309.78 874.67,310.34 878.78,310.88 882.89,311.41 887.00,311.92 891.11,312.42 895.22,312.90 899.33,313.37 903.44,313.83 907.56,314.27 911.67,314.70 915.78,315.12 919.89,315.53 924.00,315.92" fill="none" stroke="#2659a3" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="554.00" cy="125.08" r="2.8" fill="#2659a3"/>
+<circle cx="595.11" cy="187.64" r="2.8" fill="#2659a3"/>
+<circle cx="636.22" cy="224.80" r="2.8" fill="#2659a3"/>
+<circle cx="677.33" cy="251.83" r="2.8" fill="#2659a3"/>
+<circle cx="718.44" cy="271.68" r="2.8" fill="#2659a3"/>
+<circle cx="759.56" cy="286.36" r="2.8" fill="#2659a3"/>
+<circle cx="800.67" cy="297.26" r="2.8" fill="#2659a3"/>
+<circle cx="841.78" cy="305.37" r="2.8" fill="#2659a3"/>
+<circle cx="882.89" cy="311.41" r="2.8" fill="#2659a3"/>
+<circle cx="924.00" cy="315.92" r="2.8" fill="#2659a3"/>
+<polyline points="554.00,312.76 558.11,315.33 562.22,316.88 566.33,317.86 570.44,318.52 574.56,319.01 578.67,319.40 582.78,319.72 586.89,320.01 591.00,320.28 595.11,320.53 599.22,320.77 603.33,321.00 607.44,321.23 611.56,321.45 615.67,321.66 619.78,321.86 623.89,322.06 628.00,322.25 632.11,322.44 636.22,322.62 640.33,322.80 644.44,322.98 648.56,323.14 652.67,323.31 656.78,323.47 660.89,323.62 665.00,323.77 669.11,323.92 673.22,324.06 677.33,324.20 681.44,324.34 685.56,324.47 689.67,324.59 693.78,324.72 697.89,324.84 702.00,324.96 706.11,325.07 710.22,325.18 714.33,325.29 718.44,325.40 722.56,325.50 726.67,325.60 730.78,325.69 734.89,325.79 739.00,325.88 743.11,325.97 747.22,326.06 751.33,326.14 755.44,326.22 759.56,326.30 763.67,326.38 767.78,326.46 771.89,326.53 776.00,326.60 780.11,326.67 784.22,326.74 788.33,326.80 792.44,326.87 796.56,326.93 800.67,326.99 804.78,327.05 808.89,327.10 813.00,327.16 817.11,327.21 821.22,327.27 825.33,327.32 829.44,327.37 833.56,327.42 837.67,327.46 841.78,327.51 845.89,327.55 850.00,327.60 854.11,327.64 858.22,327.68 862.33,327.72 866.44,327.76 870.56,327.80 874.67,327.83 878.78,327.87 882.89,327.90 887.00,327.94 891.11,327.97 895.22,328.00 899.33,328.03 903.44,328.06 907.56,328.09 911.67,328.12 915.78,328.15 919.89,328.17 924.00,328.20" fill="none" stroke="#9d3e2d" stroke-width="2.5" stroke-linejoin="round"/>
+<circle cx="554.00" cy="312.76" r="2.8" fill="#9d3e2d"/>
+<circle cx="595.11" cy="320.53" r="2.8" fill="#9d3e2d"/>
+<circle cx="636.22" cy="322.62" r="2.8" fill="#9d3e2d"/>
+<circle cx="677.33" cy="324.20" r="2.8" fill="#9d3e2d"/>
+<circle cx="718.44" cy="325.40" r="2.8" fill="#9d3e2d"/>
+<circle cx="759.56" cy="326.30" r="2.8" fill="#9d3e2d"/>
+<circle cx="800.67" cy="326.99" r="2.8" fill="#9d3e2d"/>
+<circle cx="841.78" cy="327.51" r="2.8" fill="#9d3e2d"/>
+<circle cx="882.89" cy="327.90" r="2.8" fill="#9d3e2d"/>
+<circle cx="924.00" cy="328.20" r="2.8" fill="#9d3e2d"/>
+<text x="490" y="387" class="axis" text-anchor="middle">Dokončené epochy</text>
+<text x="27" y="225" class="axis" text-anchor="middle" transform="rotate(-90 27 225)">Ztráta J (polovina MSE)</text>
+<path d="M155 410 h23" stroke="#2659a3" stroke-width="2"/>
+<text x="187" y="415" font-size="13">Linux x86_64</text>
+<path d="M365 410 h23" stroke="#9d3e2d" stroke-width="2"/>
+<text x="397" y="415" font-size="13">Windows x86_64</text>
+<path d="M582 410 h23" stroke="#63738a" stroke-width="2" stroke-dasharray="4 4"/>
+<text x="614" y="415" font-size="13">Minimum afinního modelu: 0,125</text>
 </svg>

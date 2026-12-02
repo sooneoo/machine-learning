@@ -1,8 +1,8 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** 13
-- **Stav:** implementováno, první běh vyhodnocen
+- **Revize:** 14
+- **Stav:** implementováno, vyhodnoceny běhy s 10 a 100 epochami
 
 ## Cíl
 
@@ -340,36 +340,46 @@ vzorky a uloží je. Na konci epochy zavolá Runner jednou
 
 První běh má $10$ epoch a po celou dobu používá rychlost učení
 $\eta=0{,}1$ (`lr = 0.1f`). Provede tedy celkem $10$ aktualizací
-vah a biasů. Bod v epoše $0$ je ztráta před prvním krokem.
+vah a biasů. Kontrolní běh používá stejné nastavení a prodlužuje
+trénování na $100$ epoch. Bod v epoše $0$ je ztráta před prvním krokem.
 Závěrečné vyhodnocení vypíše spojité predikce na trénovací tabulce.
 
 ## Průběh a výsledky
 
 ![Naměřený vývoj ztráty při trénování XOR na Linuxu a Windows](graf-ztraty-xor.svg)
 
-| Platforma | Počáteční $J$ | $J$ po 10 epochách |
-|---|---:|---:|
-| Linux x86_64 | $0{,}51905$ | $0{,}13186$ |
-| Windows x86_64 | $0{,}20244$ | $0{,}12555$ |
+| Platforma | Počáteční $J$ | $J$ po 10 epochách | $J$ po 100 epochách |
+|---|---:|---:|---:|
+| Linux x86_64 | $0{,}519048$ | $0{,}131859$ | $0{,}125444$ |
+| Windows x86_64 | $0{,}202441$ | $0{,}125550$ | $0{,}125031$ |
 
 Ztráta klesala v obou bězích. Po deseti epochách však vstup $(1,1)$
 s cílem $0$ stále dostal nejvyšší predikci, přibližně $0{,}6761$
 na Linuxu a $0{,}5536$ na Windows.
 
-Doplňková kontrola aktivací ukázala, že před prvním krokem i po každé
-aktualizaci byly všechny tři neurony aktivní pro všechny čtyři vstupy.
-V této oblasti jsou obě vrstvy afinní. Nejmenší dosažitelnou ztrátu
-afinního modelu na celé tabulce XOR má konstantní predikce
-$\hat y=0{,}5$, pro niž $J=0{,}125$. Tuto hodnotu ukazuje přerušovaná
-čára v grafu. Jiné průběhy na Linuxu a Windows odpovídají rozdílným
-počátečním parametrům z `rand()` při stejném seedu.
+Před prvním krokem a po každé ze 100 aktualizací jsme pro všechny čtyři
+vstupy kontrolovali hodnotu před ReLU. To dává 404 měření na neuron
+a platformu. Všechna měření byla kladná.
+
+| Platforma | Minimum $z_{1,1}$ | Minimum $z_{1,2}$ | Minimum $z_2$ |
+|---|---:|---:|---:|
+| Linux x86_64 | $0{,}441946$ | $0{,}050554$ | $0{,}342690$ |
+| Windows x86_64 | $0{,}491232$ | $0{,}371681$ | $0{,}462678$ |
+
+V kladné oblasti jsou obě vrstvy afinní. Nejmenší ztráty afinního
+modelu na celé tabulce XOR dosahuje konstantní predikce $\hat y=0{,}5$,
+pro kterou $J=0{,}125$. Tuto hodnotu znázorňuje přerušovaná čára.
+Odlišné průběhy na Linuxu a Windows odpovídají rozdílným počátečním
+parametrům z `rand()` při stejném seedu.
 
 ## Závěr
 
-V první konfiguraci se po deseti krocích snížila ztráta. Model zatím XOR
-nenaučil, protože pro celou tabulku pracoval v kladné oblasti všech ReLU.
+Prodloužení na 100 epoch snížilo ztrátu téměř k $0{,}125$. Model se
+XOR nenaučil. Po celý sledovaný běh pracoval pro celou tabulku
+v kladné oblasti všech ReLU, kde se choval jako afinní funkce.
 Samostatný test s ručně zvolenými parametry získal přesné výstupy XOR
-při použití stejné architektury. Závěr prvního běhu čeká na odsouhlasení.
+se stejnou architekturou. Pozorování se vztahuje ke zvolené
+inicializaci, ztrátě a postupu učení. Závěr čeká na odsouhlasení.
 
 ## Vazba na zdrojový kód
 
