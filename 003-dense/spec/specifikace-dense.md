@@ -1,7 +1,7 @@
 # Specifikace experimentu 003-dense
 
 - **Projekt:** `003-dense`
-- **Revize:** pracovní návrh 7
+- **Revize:** pracovní návrh 8
 - **Stav:** rozpracováno; matematické vztahy a architektura se budou odvozovat společně
 
 ## Cíl
@@ -156,7 +156,7 @@ přispět ke gradientu.
    Zkontrolovat rozměry a hodnoty před ReLU i po ní v obou vrstvách.
 2. Projít výpočet gradientů vah na číselném příkladu, odvodit
    gradienty biasů a společně určit způsob aktualizace parametrů.
-3. Určit inicializaci parametrů a předávání mezivýsledků při trénování.
+3. Doplnit rozhodnutí o počátečních biasech a předávání mezivýsledků.
    Poté stanovit podmínky běhu a měřitelné kritérium úspěchu.
 
 Numerická kontrola gradientů může později ověřit správnost odvozených
@@ -217,7 +217,28 @@ float dense_model_forward(const DenseModel *self, const float x[2]);
 
 Konstruktor vrací strukturu hodnotou. `dense_model_forward` přijímá
 dvojici vstupů a vrací jedinou predikci po ReLU, přičemž parametry
-jen čte. Inicializaci hodnot vah a biasů ještě určíme.
+jen čte.
+
+### Počáteční hodnoty parametrů
+
+Před voláním konstruktoru Runner nastaví `srand(42)`. Pro první pokus
+konstruktor vylosuje každou váhu zvlášť pomocí `rand()` a převede ji
+do intervalu $[0,1]$. Stejný seed může v různých knihovnách C dát
+odlišnou posloupnost.
+
+Vstupy XOR jsou nezáporné, takže kladné počáteční váhy pomáhají udržet
+ReLU aktivní pro vzorky $(1,0)$ a $(0,1)$ s cílem $1$, pokud začneme
+s nezápornými biasy. Interval patří pouze k inicializaci. Při učení se
+váhy mohou stát zápornými. Síť s výhradně nezápornými vahami by byla
+neklesající v každém vstupu, ale XOR při přechodu z $(1,0)$ na $(1,1)$
+klesá z $1$ na $0$.
+
+Pro první pokus jsou navrženy nulové biasy v obou vrstvách. Pro vstup
+$(0,0)$ pak síť zpočátku vrací cílovou hodnotu $0$. Malé kladné biasy
+jsou možností pro srovnávací běh. Aktivují neurony i pro $(0,0)$,
+ale pokud všechny neurony zůstanou v kladné oblasti pro celou tabulku,
+síť se na těchto vstupech chová jako jediná afinní funkce.
+Volba počátečních biasů čeká na potvrzení.
 
 ### Optimizer a Runner
 
