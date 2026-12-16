@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 2 |
-| Stav | Návrh se zvolenými architekturami, implementace čeká na schválení |
+| Revize | 3 |
+| Stav | Návrh modelů, modulů a rozhraní dat, implementace čeká na schválení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -111,6 +111,89 @@ umožňuje v každém kroku zvolit jinou transformaci. Srovnatelnost je
 tak daná shodnou úlohou, rozměry a počtem kroků. Stejnou přesnost na
 úloze je třeba ověřit.
 
+## Architektura programu
+
+Z `003-dense` přebíráme rozdělení na spouštěč, síť a optimalizátor.
+Spouštěč řídí běh experimentu. Síť drží parametry a provádí dopředný
+výpočet. Optimalizátor počítá gradienty a aktualizuje parametry své
+sítě. Výchozím návrhem podle `003-dense` je vlastnictví sítě hodnotou
+uvnitř optimalizátoru. Rozhraní pro vytvoření sítě a optimalizátoru
+i přesné signatury dopředného výpočtu a trénování zůstávají otevřené.
+
+| Modul | Zdrojový soubor | Odpovědnost |
+|---|---|---|
+| `FF_Network` | `src/ff_network.c` | Parametry a dopředný výpočet dopředné sítě. |
+| `FF_Optimizer` | `src/ff_optimizer.c` | Trénování `FF_Network` nad záznamy z `Dataset`. |
+| `R_Network` | `src/r_network.c` | Parametry a dopředný výpočet rekurzivní sítě. |
+| `R_Optimizer` | `src/r_optimizer.c` | Trénování `R_Network` nad záznamy z `Dataset`. |
+| `Dataset` | `src/dataset.c` | Generování grafu, počátečního uzlu, počtu přechodů a správného cíle. |
+
+Dvojice modulů pro dopředný a rekurzivní model jsou vzájemně nezávislé.
+Společný je modul `Dataset` a formát jeho záznamu. V `003-dense` dostával
+optimalizátor připravená pole vstupů a cílů. Zde dostane objekt
+`Dataset` a vyžádá si z něj jednotlivé záznamy. Síť dostává přímo
+vektor `X`, takže nezávisí na generátoru.
+
+```mermaid
+classDiagram
+    direction LR
+    class Runner["Spouštěč"]
+    Runner : +main()
+    class FF_Network
+    class FF_Optimizer
+    class R_Network
+    class R_Optimizer
+    class Dataset {
+        +Dataset_Record record
+        +dataset_record()
+    }
+    class Dataset_Record {
+        +float X[273]
+        +float Y[16]
+    }
+    Runner ..> FF_Optimizer : řídí trénování
+    Runner ..> R_Optimizer : řídí trénování
+    Runner ..> Dataset : připravuje generátor
+    FF_Optimizer ..> FF_Network : předává X a aktualizuje parametry
+    R_Optimizer ..> R_Network : předává X a aktualizuje parametry
+    FF_Optimizer ..> Dataset : vyžádá si X a Y
+    R_Optimizer ..> Dataset : vyžádá si X a Y
+    Dataset "1" *-- "1" Dataset_Record : vlastní záznam
+```
+
+### Rozhraní generátoru
+
+`Dataset_Record` má dvě pole typu `float`. Při $N=16$ má `X`
+273 hodnot uspořádaných podle oddílu Vstup a výstup. Pole `Y` je
+one-hot vektor délky 16 s jedničkou na pozici správného koncového uzlu.
+
+```c
+typedef struct {
+    float X[N * N + N + 1];
+    float Y[N];
+} Dataset_Record;
+
+Dataset_Record *dataset_record(Dataset *self);
+```
+
+`dataset_record` je jediná veřejná funkce modulu. Očekává platný
+ukazatel na inicializovaný `Dataset`. Při každém volání vygeneruje
+náhodný graf, počáteční uzel a počet přechodů. Cíl spočítá provedením
+zadaného počtu přechodů podle následnické funkce. Zakódovaný vstup
+a cíl zapíše do členu `self->record` a vrátí `&self->record`.
+Výsledky dvou náhodných vygenerování se mohou shodovat.
+
+`Dataset` vlastní jediný záznam jako vložený člen. Funkce předává
+ukazatel na něj bez kopírování celé struktury. Optimalizátor použije
+`X` přímo pro dopředný výpočet a `Y` jako cíl. Obě pole spotřebuje
+před dalším voláním `dataset_record` nad stejným objektem. Další
+volání přepíše obsah na stejné adrese. Po skončení životnosti
+`Dataset` pozbývá platnosti i ukazatel na jeho záznam.
+
+Zatím je otevřený způsob inicializace `Dataset`, rozdělení náhodných
+voleb a nastavení generátoru pro reprodukovatelné srovnání obou
+variant.
+
 ## Spouštění
 
 Projekt bude mít jeden spustitelný program. Cíle `make forward`
@@ -122,14 +205,18 @@ zvolenou výjimkou z výchozího postupu repozitáře.
 
 ## Návrh ověření
 
-- Zkontrolovat délky vstupu a výstupu, kódování hran i počátečního
-  uzlu a výpočet správného cíle na známé posloupnosti uzlů.
+- Dekódovat graf a počáteční uzel z vygenerovaného `X`, ověřit one-hot
+  kódování a nezávisle zkontrolovat, že `Y` označuje uzel dosažený
+  po zadaném počtu přechodů.
+- Ověřit, že opakovaná volání nad jedním objektem vracejí adresu jeho
+  vloženého záznamu a že obě pole odpovídají právě vrácenému vzorku.
+  Ověřit, že generování v jiném objektu tento záznam nepřepíše.
 - Ověřit shodu výstupů modelů na stejném vstupu při shodném kodéru,
   dekodéru a shodných parametrech všech čtyř dopředných vrstev
   s rekurzivní vrstvou. Ověřit čtyři aplikace rekurzivní vrstvy.
 - Ověřit, že oba cíle Make spustí určenou variantu téhož programu.
 
-Pro srovnání přesnosti zbývá schválit generování grafů a rozdělení dat,
+Pro srovnání přesnosti zbývá schválit rozdělení trénovacích a hodnoticích dat,
 rozsah a normalizaci $k$, aktivace, použití aditivních posunů,
 dekódování predikce, metriku a podmínky trénování. Výsledek trénování
 bude vypovídat o naučení úlohy za daných podmínek. Samotný neúspěch
@@ -152,3 +239,5 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Hustá vrstva | Vrstva s maticí vah, v níž je každý výstup spojen se všemi vstupy. |
 | Kodér a dekodér | Husté vrstvy, které převádějí vstup na vnitřní reprezentaci a výsledný vnitřní stav na výstup. |
 | Hloubka výpočtu | Počet na sebe navazujících výpočetních kroků, přičemž opakování přechodu ve smyčce se také započítává. |
+| Optimalizátor | Modul, který z predikce a správného cíle počítá gradienty a podle nich aktualizuje parametry své sítě. |
+| Datový záznam | Dvojice zakódovaného vstupu a správného výstupu uložená v jediném znovu používaném členu objektu `Dataset`. |
