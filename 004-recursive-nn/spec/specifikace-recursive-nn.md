@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 3 |
-| Stav | Návrh modelů, modulů a rozhraní dat, implementace čeká na schválení |
+| Revize | 4 |
+| Stav | Návrh modelů, dat a prvního trénování, implementace čeká na schválení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -45,9 +45,10 @@ Jeho části následují v tomto pořadí.
 | Počáteční uzel | $N=16$ | One-hot vektor $\mathbf{e}_s$. |
 | Počet přechodů | $1$ | Normalizovaná hodnota $k$. Rozsah hodnot $k$ a pravidlo normalizace zůstávají otevřené. |
 
-Výstupem obou modelů je vektor $\hat{\mathbf{y}}\in\mathbb{R}^{16}$.
-Každá složka odpovídá jednomu kandidátovi na koncový uzel. Správný
-uzel $y$ lze vyjádřit cílovým one-hot vektorem $\mathbf{e}_y$.
+Výstupem obou modelů je vektor pravděpodobností
+$\hat{\mathbf{y}}\in\mathbb{R}^{16}$. Každá složka odpovídá jednomu
+kandidátovi na koncový uzel. Správný uzel $y$ vyjadřuje cílový
+one-hot vektor $\mathbf{e}_y$.
 
 ## Architektury modelů
 
@@ -59,6 +60,10 @@ $F_1,\ldots,F_4$ představují čtyři samostatně parametrizované husté
 vrstvy dopředného modelu s maticemi vah $W_1,\ldots,W_4$. Funkce $R$
 představuje jednu hustou vrstvu rekurzivního modelu, která při každé
 aplikaci používá stejné parametry.
+
+Kodér a všechny vnitřní husté vrstvy používají po složkách aktivaci
+$\tanh$. Dekodér vypočte ze stavu po čtvrtém kroku vektor logitů
+$\mathbf{z}\in\mathbb{R}^{16}$ a softmax z něj vytvoří pravděpodobnosti.
 
 $$
 \begin{aligned}
@@ -78,22 +83,22 @@ může obecně zpracovat celou vnitřní reprezentaci.
 
 ```mermaid
 flowchart LR
-    X["Vstupní vektor (273)"] --> E1["Kodér (273 → 64)"]
-    X --> E2["Kodér (273 → 64)"]
+    X["Vstupní vektor (273)"] --> E1["Kodér s tanh (273 → 64)"]
+    X --> E2["Kodér s tanh (273 → 64)"]
     subgraph F["Dopředná síť"]
-        E1 --> W1["Hustá vrstva W1 (64 → 64)"]
-        W1 --> W2["Hustá vrstva W2 (64 → 64)"]
-        W2 --> W3["Hustá vrstva W3 (64 → 64)"]
-        W3 --> W4["Hustá vrstva W4 (64 → 64)"]
+        E1 --> W1["Hustá vrstva W1 s tanh (64 → 64)"]
+        W1 --> W2["Hustá vrstva W2 s tanh (64 → 64)"]
+        W2 --> W3["Hustá vrstva W3 s tanh (64 → 64)"]
+        W3 --> W4["Hustá vrstva W4 s tanh (64 → 64)"]
         W4 --> D1["Dekodér (64 → 16)"]
     end
     subgraph R["Síť s rekurzivní smyčkou"]
-        E2 --> T["Sdílená hustá vrstva (64 → 64)"]
+        E2 --> T["Sdílená hustá vrstva s tanh (64 → 64)"]
         T -->|Předchozí stav| T
         T -->|Po čtvrté aplikaci| D2["Dekodér (64 → 16)"]
     end
-    D1 --> Y1["Dopředný výstup (16)"]
-    D2 --> Y2["Rekurzivní výstup (16)"]
+    D1 -->|Logity| Y1["Softmax (16)"]
+    D2 -->|Logity| Y2["Softmax (16)"]
 ```
 
 | Počet vah v maticích | Dopředná síť | Rekurzivní síť |
@@ -110,6 +115,25 @@ matematicky stejný výstup. Samostatná parametrizace dopředného modelu
 umožňuje v každém kroku zvolit jinou transformaci. Srovnatelnost je
 tak daná shodnou úlohou, rozměry a počtem kroků. Stejnou přesnost na
 úloze je třeba ověřit.
+
+## Ztráta a gradienty
+
+Pro každý uzel $j\in I$ dává softmax pravděpodobnost
+$\hat{y}_j=\frac{\exp(z_j)}{\sum_{\ell\in I}\exp(z_\ell)}$.
+Ztráta na jednom záznamu je kategorická křížová entropie cílového
+vektoru $\mathbf{e}_y$ a predikce $\hat{\mathbf{y}}$.
+
+$$
+L=-\sum_{j\in I}(\mathbf{e}_y)_j\ln\hat{y}_j=-\ln\hat{y}_y,\qquad
+\frac{\partial L}{\partial z_j}=\hat{y}_j-(\mathbf{e}_y)_j.
+$$
+
+Ve zpětném průchodu je derivace aktivace $\tanh$ rovna $1-h^2$,
+kde $h$ je výstup příslušného neuronu. V rekurzivním modelu se
+gradient šíří přes všechny čtyři aplikace sdílené vrstvy. Její
+parametry mají jeden společný gradient, součet příspěvků ze všech
+čtyř aplikací. Adam tento součet použije při aktualizaci sdílených
+parametrů.
 
 ## Architektura programu
 
@@ -194,6 +218,20 @@ Zatím je otevřený způsob inicializace `Dataset`, rozdělení náhodných
 voleb a nastavení generátoru pro reprodukovatelné srovnání obou
 variant.
 
+### Numerický výpočet výstupu a ztráty
+
+Pro výpočet softmaxu se od všech logitů odečte jejich maximum
+$m=\max_{j\in I}z_j$. Tím zůstane softmax matematicky stejný
+a argumenty exponenciál budou nekladné. Následující rovnice vyjadřuje
+ztrátu přímo pomocí logitů.
+
+$$
+L=(m-z_y)+\ln\!\left(\sum_{j\in I}\exp(z_j-m)\right).
+$$
+
+Tento tvar funguje i při zaokrouhlení vypočtené pravděpodobnosti
+správné třídy na nulu.
+
 ## Spouštění
 
 Projekt bude mít jeden spustitelný program. Cíle `make forward`
@@ -203,6 +241,28 @@ pro zvolenou variantu. Oba cíle používají stejná pravidla sestavení.
 Volba varianty přes cíle Make je pro tento experiment výslovně
 zvolenou výjimkou z výchozího postupu repozitáře.
 
+## Podmínky prvního trénování
+
+| Nastavení | Hodnota pro obě varianty |
+|---|---|
+| Algoritmus aktualizace | Adam |
+| Rychlost učení $\alpha$ | $0{,}1$ |
+| Počet epoch | 10 |
+| Počet vnitřních kroků na jeden vstup | 4 |
+
+Adam udržuje pro každý trénovatelný parametr odhad prvního a druhého
+momentu gradientu s korekcí jejich počátečního zkreslení. Pro první
+běh navrhujeme převzít koeficienty z experimentu `003-dense`,
+$\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
+
+Generátor vrací záznamy průběžně. Pro přesné vymezení epochy je třeba
+určit počet záznamů na epochu a velikost dávky. Aktualizace po každém
+záznamu dává více kroků Adamu a gradient závisí na jediném vzorku.
+Při nezávislém vzorkování průměrování gradientů v dávce snižuje
+jejich kolísání. Větší dávka při stejném počtu záznamů znamená méně
+aktualizací. Dávku lze zpracovat postupně s jediným záznamem a
+průběžným součtem gradientů.
+
 ## Návrh ověření
 
 - Dekódovat graf a počáteční uzel z vygenerovaného `X`, ověřit one-hot
@@ -211,16 +271,24 @@ zvolenou výjimkou z výchozího postupu repozitáře.
 - Ověřit, že opakovaná volání nad jedním objektem vracejí adresu jeho
   vloženého záznamu a že obě pole odpovídají právě vrácenému vzorku.
   Ověřit, že generování v jiném objektu tento záznam nepřepíše.
-- Ověřit shodu výstupů modelů na stejném vstupu při shodném kodéru,
-  dekodéru a shodných parametrech všech čtyř dopředných vrstev
-  s rekurzivní vrstvou. Ověřit čtyři aplikace rekurzivní vrstvy.
+- Nastavit shodné parametry kodéru a dekodéru obou sítí a každé ze
+  čtyř dopředných vrstev dát parametry sdílené vrstvy. Na stejném
+  vstupu porovnat stavy po jednotlivých krocích, výstupy po softmaxu
+  a ztrátu v rámci numerické tolerance. Při stejných parametrech má
+  gradient sdílené vrstvy odpovídat součtu gradientů čtyř dopředných
+  vrstev před aktualizací parametrů.
+- Ověřit, že softmax dává součet pravděpodobností blízký jedné
+  a že posun všech logitů o stejnou hodnotu zachová pravděpodobnosti
+  i ztrátu. Zkontrolovat jeden krok Adamu proti ručnímu výpočtu.
 - Ověřit, že oba cíle Make spustí určenou variantu téhož programu.
 
-Pro srovnání přesnosti zbývá schválit rozdělení trénovacích a hodnoticích dat,
-rozsah a normalizaci $k$, aktivace, použití aditivních posunů,
-dekódování predikce, metriku a podmínky trénování. Výsledek trénování
-bude vypovídat o naučení úlohy za daných podmínek. Samotný neúspěch
-trénování nestačí k určení meze reprezentační schopnosti.
+Pro srovnání přesnosti zbývá schválit rozdělení trénovacích a
+hodnoticích dat, rozsah a normalizaci $k$, inicializaci parametrů,
+použití aditivních posunů, dekódování predikce a metriku. Test shody
+ověřuje matematickou ekvivalenci pro totožné parametry. Samostatné
+trénování ukáže, jak se obě varianty učí za stejných podmínek.
+Samotný neúspěch trénování nestačí k určení meze reprezentační
+schopnosti.
 
 ## Závěr
 
@@ -241,3 +309,10 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Hloubka výpočtu | Počet na sebe navazujících výpočetních kroků, přičemž opakování přechodu ve smyčce se také započítává. |
 | Optimalizátor | Modul, který z predikce a správného cíle počítá gradienty a podle nich aktualizuje parametry své sítě. |
 | Datový záznam | Dvojice zakódovaného vstupu a správného výstupu uložená v jediném znovu používaném členu objektu `Dataset`. |
+| $\tanh$ | Hyperbolický tangens, který po složkách mění výstupy kodéru a vnitřních vrstev na hodnoty v intervalu $(-1,1)$. |
+| Logit | Výstup dekodéru před softmaxem, jedna hodnota pro každý možný koncový uzel. |
+| Softmax | Převod logitů na pravděpodobnosti koncových uzlů se součtem jedna. |
+| Kategorická křížová entropie | Ztráta, která je u one-hot cíle záporným přirozeným logaritmem pravděpodobnosti správného uzlu. |
+| Adam | Aktualizace parametrů na základě odhadů prvního a druhého momentu jejich gradientů. |
+| Dávka | Skupina trénovacích záznamů, jejichž gradienty se použijí pro jednu aktualizaci parametrů. |
+| Epocha | Úsek trénování s předem určeným počtem záznamů z generátoru. |
