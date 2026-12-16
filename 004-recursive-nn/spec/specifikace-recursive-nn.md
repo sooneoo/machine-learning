@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 6 |
-| Stav | Návrh modelů, měření a analýzy inference, implementace čeká na schválení |
+| Revize | 7 |
+| Stav | Návrh výpočtu, trénování a provedení v C, implementace čeká na schválení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -55,34 +55,50 @@ one-hot vektor $\mathbf{e}_y$.
 
 ## Architektury modelů
 
-Každý model má hustý kodér $E\colon\mathbb{R}^{273}\to\mathbb{R}^{64}$
-a hustý dekodér $D\colon\mathbb{R}^{64}\to\mathbb{R}^{16}$. Značky
-$E$ a $D$ označují vrstvy příslušné varianty. Vnitřní reprezentace
-má v obou případech rozměr $K=64$. V rovnicích funkce
-$F_1,\ldots,F_4$ představují čtyři samostatně parametrizované husté
-vrstvy dopředného modelu s maticemi vah $W_1,\ldots,W_4$. Funkce $R$
-představuje jednu hustou vrstvu rekurzivního modelu, která při každé
-aplikaci používá stejné parametry.
+### Dopředné vyhodnocení
 
-Kodér a všechny vnitřní husté vrstvy používají po složkách aktivaci
-$\tanh$. Dekodér vypočte ze stavu po čtvrtém kroku vektor logitů
-$\mathbf{z}\in\mathbb{R}^{16}$ a softmax z něj vytvoří pravděpodobnosti.
+Označme $d=N^2+N+1=273$ rozměr vstupu, $K=64$ rozměr vnitřního
+stavu a $T=4$ počet vnitřních kroků. Pro každou variantu značí
+$W_E\in\mathbb{R}^{K\times d}$ její matici vah kodéru a
+$W_D\in\mathbb{R}^{N\times K}$ její matici vah dekodéru. Vektory
+$\mathbf{b}_E\in\mathbb{R}^K$ a $\mathbf{b}_D\in\mathbb{R}^N$
+značí případné aditivní posuny. Varianta bez posunů používá v rovnicích
+nulové vektory a tyto členy netrénuje.
+$\mathbf{a}_t$ je vektor hodnot před aktivací a $\mathbf{h}_t$ stav
+po aplikaci $\tanh$ po složkách.
+
+V obou modelech proběhne nejprve kodér a po $T$ krocích dekodér.
 
 $$
 \begin{aligned}
-\mathbf{h}_0 &= E(\mathbf{x}),\\
-\mathbf{h}^{\mathrm{dop}}_t &= F_t(\mathbf{h}^{\mathrm{dop}}_{t-1}),
-  & \mathbf{h}^{\mathrm{dop}}_0 &= \mathbf{h}_0,\\
-\mathbf{h}^{\mathrm{rek}}_t &= R(\mathbf{h}^{\mathrm{rek}}_{t-1}),
-  & \mathbf{h}^{\mathrm{rek}}_0 &= \mathbf{h}_0,
-  \qquad t=1,\ldots,4.
+\mathbf{a}_0 &= W_E\mathbf{x}+\mathbf{b}_E, &
+\mathbf{h}_0 &= \tanh(\mathbf{a}_0),\\
+\mathbf{z} &= W_D\mathbf{h}_T+\mathbf{b}_D, &
+\hat{y}_j &= \frac{\exp(z_j)}{\sum_{\ell\in I}\exp(z_\ell)}
+\qquad (j\in I).
 \end{aligned}
 $$
 
-Dekodér v každé variantě zpracuje její stav po čtvrtém kroku. Počet
-aplikací vrstvy v rekurzivním modelu je pevně čtyři pro každý vstup.
-Hodnota $k$ určuje cílový uzel v grafu. Každý výpočetní krok modelu
-může obecně zpracovat celou vnitřní reprezentaci.
+V dopředné síti má každý krok vlastní parametry $W_t\in\mathbb{R}^{K\times K}$
+a případně $\mathbf{b}_t\in\mathbb{R}^K$. V rekurzivní síti se ve všech
+krocích použije tatáž matice $W_R\in\mathbb{R}^{K\times K}$ a případně
+tentýž vektor $\mathbf{b}_R\in\mathbb{R}^K$.
+
+$$
+\begin{aligned}
+\mathbf{a}^{\mathrm{dop}}_t
+  &= W_t\mathbf{h}^{\mathrm{dop}}_{t-1}+\mathbf{b}_t,
+& \mathbf{h}^{\mathrm{dop}}_t &= \tanh(\mathbf{a}^{\mathrm{dop}}_t),\\
+\mathbf{a}^{\mathrm{rek}}_t
+  &= W_R\mathbf{h}^{\mathrm{rek}}_{t-1}+\mathbf{b}_R,
+& \mathbf{h}^{\mathrm{rek}}_t &= \tanh(\mathbf{a}^{\mathrm{rek}}_t),
+\qquad t=1,\ldots,T.
+\end{aligned}
+$$
+
+Každý model používá svůj stav kodéru $\mathbf{h}_0$ a vlastní dekodér.
+Rekurzivní výpočet provede $T$ aplikací vrstvy pro každý vstup. Počet
+přechodů $k$ je součástí vstupu a určuje správný cílový uzel v grafu.
 
 ```mermaid
 flowchart LR
@@ -113,32 +129,105 @@ flowchart LR
 Tabulka uvádí počty vah bez případných aditivních posunů. Při použití
 jednoho posunu na každý výstup husté vrstvy bude mít dopředná síť
 celkem 35 216 parametrů a rekurzivní síť 22 736. Oba modely provedou
-stejný počet násobení ve vnitřních hustých vrstvách. Rozdíl spočívá
-v jejich parametrizaci. Při shodných parametrech kodéru
-a dekodéru a při $F_1=F_2=F_3=F_4=R$ vrátí obě architektury
-matematicky stejný výstup. Samostatná parametrizace dopředného modelu
-umožňuje v každém kroku zvolit jinou transformaci. Srovnatelnost je
-tak daná shodnou úlohou, rozměry a počtem kroků. Srovnatelnost
-validační ztráty je třeba ověřit.
+stejný počet násobení ve vnitřních hustých vrstvách. Při shodných
+parametrech kodéru a dekodéru a při $W_t=W_R$ a
+$\mathbf{b}_t=\mathbf{b}_R$ pro každý krok mají obě sítě shodný
+počáteční stav i stejný přechod. Indukcí jsou tedy shodné všechny
+jejich stavy, logity i pravděpodobnosti. Samostatná parametrizace
+dopředného modelu umožňuje v každém kroku zvolit jinou transformaci.
+Srovnatelnost validační ztráty po trénování je třeba ověřit.
 
 ## Ztráta a gradienty
 
-Pro každý uzel $j\in I$ dává softmax pravděpodobnost
-$\hat{y}_j=\frac{\exp(z_j)}{\sum_{\ell\in I}\exp(z_\ell)}$.
 Ztráta na jednom záznamu je kategorická křížová entropie cílového
-vektoru $\mathbf{e}_y$ a predikce $\hat{\mathbf{y}}$.
+vektoru $\mathbf{e}_y$ a predikce $\hat{\mathbf{y}}$. Její gradient
+vzhledem k logitům označíme $\boldsymbol{\delta}_D$.
 
 $$
 L=-\sum_{j\in I}(\mathbf{e}_y)_j\ln\hat{y}_j=-\ln\hat{y}_y,\qquad
-\frac{\partial L}{\partial z_j}=\hat{y}_j-(\mathbf{e}_y)_j.
+\boldsymbol{\delta}_D=\nabla_{\mathbf{z}}L=\hat{\mathbf{y}}-\mathbf{e}_y.
 $$
 
-Ve zpětném průchodu je derivace aktivace $\tanh$ rovna $1-h^2$,
-kde $h$ je výstup příslušného neuronu. V rekurzivním modelu se
-gradient šíří přes všechny čtyři aplikace sdílené vrstvy. Její
-parametry mají jeden společný gradient, součet příspěvků ze všech
-čtyř aplikací. Adam tento součet použije při aktualizaci sdílených
-parametrů.
+### Zpětný průchod
+
+Označme $\boldsymbol{\delta}_t=\nabla_{\mathbf{a}_t}L$ gradient
+podle hodnot před aktivací a $M_t$ matici použitou v kroku $t$.
+Pro dopředný model je $M_t=W_t$, pro rekurzivní model je $M_t=W_R$.
+Značka $\odot$ označuje násobení po složkách a $\mathbf{1}$ vektor
+jedniček délky $K$. Derivaci $\tanh$ lze vypočítat ze stavu po
+aktivaci jako $\mathbf{1}-\mathbf{h}_t\odot\mathbf{h}_t$.
+
+$$
+\begin{aligned}
+\boldsymbol{\delta}_T
+  &= (W_D^\top\boldsymbol{\delta}_D)\odot
+     (\mathbf{1}-\mathbf{h}_T\odot\mathbf{h}_T),\\
+\boldsymbol{\delta}_t
+  &= (M_{t+1}^\top\boldsymbol{\delta}_{t+1})\odot
+     (\mathbf{1}-\mathbf{h}_t\odot\mathbf{h}_t),
+     \qquad t=T-1,\ldots,0.
+\end{aligned}
+$$
+
+Gradienty matic jsou vnější součiny vektoru gradientu před aktivací
+a vstupu příslušné vrstvy. Gradient případného posunu je přímo
+vektor gradientu před aktivací. Matice gradientů má stejné
+uspořádání jako matice vah a její prvek je
+$(\nabla_W L)_{ji}=\frac{\partial L}{\partial W_{ji}}$.
+
+$$
+\begin{aligned}
+\nabla_{W_D}L &= \boldsymbol{\delta}_D\mathbf{h}_T^\top,
+& \nabla_{\mathbf{b}_D}L &= \boldsymbol{\delta}_D,\\
+\nabla_{W_E}L &= \boldsymbol{\delta}_0\mathbf{x}^\top,
+& \nabla_{\mathbf{b}_E}L &= \boldsymbol{\delta}_0,\\
+\nabla_{W_t}L &= \boldsymbol{\delta}_t\mathbf{h}_{t-1}^\top,
+& \nabla_{\mathbf{b}_t}L &= \boldsymbol{\delta}_t
+  \qquad (t=1,\ldots,T;\ \text{dopředná síť}),\\
+\nabla_{W_R}L &= \sum_{t=1}^{T}\boldsymbol{\delta}_t\mathbf{h}_{t-1}^\top,
+& \nabla_{\mathbf{b}_R}L &= \sum_{t=1}^{T}\boldsymbol{\delta}_t
+  \qquad (\text{rekurzivní síť}).
+\end{aligned}
+$$
+
+Zpětný průchod rekurzivní sítí prochází rozvinutím všech čtyř
+aplikací vrstvy. Součet příspěvků je gradient jediné sady sdílených
+parametrů. Při shodných parametrech podle testu ekvivalence tedy
+odpovídá součtu gradientů čtyř dopředných vrstev.
+
+### Dávková ztráta a aktualizace Adamem
+
+Pro dávku $B$ záznamů, kde $B\geq1$, je $L^{(q)}$ ztráta na
+$q$-tém záznamu. Všechny predikce a gradienty dávky vzniknou
+se stejnými parametry. Pro jeden trénovatelný skalární parametr
+$\theta$ počítáme
+
+$$
+J=\frac{1}{B}\sum_{q=1}^B L^{(q)},\qquad
+g_{\theta,r}=\frac{\partial J}{\partial\theta}
+           =\frac{1}{B}\sum_{q=1}^B\frac{\partial L^{(q)}}{\partial\theta}.
+$$
+
+Index $r=1,2,\ldots$ počítá aktualizace po dávkách. Stejně jako
+v `003-dense` Adam pro každý parametr udržuje první moment $m$ a
+druhý moment $v$, oba s nulovou počáteční hodnotou. Aktualizaci
+určuje průměrný gradient dávky a jeho čtverec.
+
+$$
+\begin{aligned}
+m_{\theta,r} &= \beta_1m_{\theta,r-1}+(1-\beta_1)g_{\theta,r},\\
+v_{\theta,r} &= \beta_2v_{\theta,r-1}+(1-\beta_2)g_{\theta,r}^2,\\
+\hat{m}_{\theta,r} &= \frac{m_{\theta,r}}{1-\beta_1^r}, &
+\hat{v}_{\theta,r} &= \frac{v_{\theta,r}}{1-\beta_2^r},\\
+\theta_r &= \theta_{r-1}-\alpha
+  \frac{\hat{m}_{\theta,r}}{\sqrt{\hat{v}_{\theta,r}}+\varepsilon}.
+\end{aligned}
+$$
+
+$\beta_1$ a $\beta_2$ řídí vyhlazení momentů, korekce jmenovatelů
+kompenzuje nulový počáteční stav a kladné $\varepsilon$ umožňuje
+aktualizaci i při nulovém druhém momentu. $\alpha$ je rychlost učení.
+Sdílená vrstva má jednu sadu momentů a aktualizuje se jednou za dávku.
 
 ## Architektura programu
 
@@ -161,7 +250,8 @@ Dvojice modulů pro dopředný a rekurzivní model jsou vzájemně nezávislé.
 Společný je modul `Dataset` a formát jeho záznamu. V `003-dense` dostával
 optimalizátor připravená pole vstupů a cílů. Zde dostane objekt
 `Dataset` a vyžádá si z něj jednotlivé záznamy. Síť dostává přímo
-vektor `X`, takže nezávisí na generátoru.
+vektor `X`, takže nezávisí na generátoru. Návrh umisťuje rozhraní
+modulů do `include/ff/`, `include/recursive/` a `include/dataset/`.
 
 ```mermaid
 classDiagram
@@ -235,8 +325,107 @@ $$
 L=(m-z_y)+\ln\!\left(\sum_{j\in I}\exp(z_j-m)\right).
 $$
 
-Tento tvar funguje i při zaokrouhlení vypočtené pravděpodobnosti
-správné třídy na nulu.
+Tento tvar dává konečnou hodnotu i po zaokrouhlení vypočtené
+pravděpodobnosti správné třídy na nulu, pokud je samotná ztráta
+v použitém formátu reprezentovatelná.
+
+### Uložení modelu a pracovní paměť
+
+Z `003-dense` přebíráme pevná souvislá pole typu `float`. Váha
+`weights[j][i]` spojuje vstup `i` s výstupem `j`. Položky jednoho
+řádku matice jsou v paměti vedle sebe. Výchozí skalární dopředný
+výpočet prochází po řádcích, spočítá skalární součin a u kodéru
+a vnitřních vrstev použije `tanhf`. Pro softmax a ztrátu použije
+posunuté logity a funkce `expf` a `logf`.
+
+| Část sítě | Navržené rozměry polí vah v C |
+|---|---|
+| Kodér obou variant | `[K][INPUT_COUNT]`, kde `INPUT_COUNT` je 273 |
+| Vnitřní vrstvy `FF_Network` | `[T][K][K]`, vnější index vybírá jednu ze čtyř matic |
+| Vnitřní vrstva `R_Network` | `[K][K]`, všechny kroky používají tutéž matici |
+| Dekodér obou variant | `[N][K]` |
+
+Optimalizátor má vedle modelu pole akumulovaných gradientů a dvě pole
+momentů se stejnou strukturou jako parametry příslušné sítě. Pro $P$
+trénovatelných skalárů tedy tyto čtyři sady dohromady obsahují $4P$
+hodnot typu `float`. K nim patří skalární stav Adamu a pracovní
+data jednoho vzorku. Špička rezidentní paměti procesu se zjistí
+samostatným měřením.
+
+Spouštěč vytvoří stav pouze pro vybranou variantu. Navržené rozhraní
+inicializuje síť přímo v objektu optimalizátoru bez mezilehlé kopie
+parametrů. Pracovní vektory jednoho vzorku mají pevnou velikost.
+Pokud úložiště optimalizátoru bude potřebovat dynamickou paměť,
+použije `lib/alloc` a platnost alokace se ověří při vytvoření objektu.
+
+Podle `003-dense` si trénovací dopředný průchod ponechá stav po
+aktivaci. Zde je to pole `[T + 1][K]`, které obsahuje stav kodéru
+a všech čtyř kroků. Z těchto hodnot lze určit derivaci `tanh`
+bez ukládání hodnot před aktivací. Stačí pracovní data pro jeden
+vzorek, protože zpětný výpočet ho zpracuje před vyžádáním dalšího
+záznamu z `Dataset`. Diagnostika může použít stejné uložené stavy.
+Pro běžnou inferenci navrhujeme střídat dva vektory délky `K`.
+Vrstva čte celý předchozí stav a zapisuje do druhého vektoru.
+Dva vektory omezí pracovní paměť inference na $2K$ hodnot pro vnitřní
+stavy. Ověření porovná její výstup s průchodem, který uchovává
+všechny stavy.
+
+### Provedení trénovací dávky
+
+Z `003-dense` přebíráme oddělený výpočet gradientů dávky a následnou
+aktualizaci parametrů. Spouštěč předá optimalizátoru inicializovaný
+`Dataset` a počet záznamů dávky. Optimalizátor vynuluje součty gradientů
+a pro každý záznam provede dopředný a hned poté zpětný průchod.
+Příspěvky přičte přímo do příslušných polí. Rekurzivní průchod
+použije při všech čtyřech krocích totéž pole gradientů sdílené
+vrstvy. Na konci dávky se gradienty i ztráta vydělí skutečným
+počtem vzorků.
+
+Při zpětném součinu $M_t^\top\boldsymbol{\delta}_t$ se prochází
+uložené řádky matice $M_t$. Pro každý řádek se jeho hodnoty
+vynásobí příslušnou složkou $\boldsymbol{\delta}_t$ a přičtou do
+výstupního vektoru. Operace tak používá původní rozložení vah
+a pomocný vektor místo kopie transponované matice.
+
+Při aktualizaci Adamem začínají mocniny $\beta_1^r$ a $\beta_2^r$
+na jedné. Při každém kroku se jednou vynásobí příslušným $\beta$,
+stejně jako v `003-dense/src/adam.c`. Převrácené korekční činitele
+se vypočtou jednou pro celou dávku. Průchod poli pak pro každý
+parametr načte jeho gradient, upraví oba momenty a aktualizuje
+váhu pomocí `sqrtf`. Tím je počet aktualizací sdílené vrstvy stejný
+jako počet dávek.
+
+Výpočetní funkce očekávají platný inicializovaný objekt, konečné
+vstupy a parametry a u trénování kladný počet vzorků. Výstupní
+a pracovní vektory musí mít předepsanou délku. Platnost ukazatelů
+a velikosti se zajišťují při vytvoření objektů nebo při převzetí
+vstupu. Časovač a zjištění špičkové rezidentní paměti budou
+oddělené od modelů za platformním rozhraním s implementací
+v `src/hal_linux_x86_64.c`.
+
+### Možnosti zrychlení kodéru
+
+Výchozí hustý výpočet pro každý výstup projde všech $d=273$ složek
+vstupu. Pokud se využije struktura one-hot, lze pro každý vstupní
+záznam jednou nalézt indexy nenulových položek v grafu i index
+počátečního uzlu. Označme $\kappa$ normalizovaný počet přechodů
+a $r$ index výstupu kodéru. Při uložení grafu po řádcích má stejný
+vážený součet tvar
+
+$$
+(\mathbf{a}_0)_r=(\mathbf{b}_E)_r
+  +\sum_{i\in I}(W_E)_{r,\,iN+p(i)}
+  +(W_E)_{r,\,N^2+s}
+  +\kappa(W_E)_{r,\,N^2+N}.
+$$
+
+Hustá verze má jednoduchý souvislý přístup k matici a poskytuje
+referenci pro obě varianty. Verze využívající one-hot kódování
+sníží počet použitých členů na $N+2=18$ na výstup kodéru. Vyžaduje
+průchod zakódovaným vstupem a nepřímý přístup k vybraným vahám.
+Pro první verzi je navržen souvislý hustý výpočet. Případné
+zrychlení je třeba schválit a porovnat s touto verzí na shodných
+vstupech, včetně ověření shody výstupů a gradientů kodéru.
 
 ## Spouštění
 
@@ -260,9 +449,7 @@ a optimalizátoru.
 | Počet epoch | 10 |
 | Počet vnitřních kroků na jeden vstup | 4 |
 
-Adam udržuje pro každý trénovatelný parametr odhad prvního a druhého
-momentu gradientu s korekcí jejich počátečního zkreslení. Pro první
-běh navrhujeme převzít koeficienty z experimentu `003-dense`,
+Pro první běh navrhujeme převzít koeficienty Adamu z experimentu `003-dense`,
 $\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
 
 Generátor vrací záznamy průběžně. Pro přesné vymezení epochy je třeba
@@ -367,7 +554,11 @@ dopad zásahu do stavu. Výběr postupu zbývá potvrdit.
   vrstev před aktualizací parametrů.
 - Ověřit, že softmax dává součet pravděpodobností blízký jedné
   a že posun všech logitů o stejnou hodnotu zachová pravděpodobnosti
-  i ztrátu. Zkontrolovat jeden krok Adamu proti ručnímu výpočtu.
+  i ztrátu.
+- Porovnat analytický gradient vybraných vah kodéru, dekodéru a
+  vnitřních vrstev obou sítí s centrální diferencí ztráty. Ověřit
+  průměrování gradientů dávky a první dva kroky Adamu proti ručnímu
+  výpočtu včetně nulového počátečního gradientu.
 - Ověřit, že oba cíle Make spustí určenou variantu téhož programu.
 - Ověřit, že spouštěč volá pro každý ukazatel samostatnou měřicí
   funkci a že vyhodnocení konečných ztrát a inference zachová váhy.
@@ -414,3 +605,5 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Rezidentní paměť | Část paměti procesu přítomná v operační paměti. Její špička při trénování zachytí i pracovní data a režii procesu. |
 | Aktivace | Výstup neuronu po aplikaci aktivační funkce. Vektor aktivací tvoří stav po kodéru nebo vnitřním kroku. |
 | Lineární sonda | Pomocný klasifikátor, který z pevného mezistavu předpovídá uzel grafu. Trénování sondy nemění zkoumanou síť. |
+| Vnější součin | Součin sloupcového vektoru odchylek a řádkového vektoru vstupů vrstvy. Jeho prvky tvoří příspěvky ke gradientům jednotlivých vah. |
+| Centrální diference | Odhad derivace z rozdílu ztrát při stejně velké kladné a záporné změně zvoleného parametru. |
