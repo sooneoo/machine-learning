@@ -3,6 +3,7 @@
 Experiment E02 porovnává konvenční dopřednou síť a dopřednou síť
 s trénovatelnými kubickými Bézierovými aktivacemi na klasifikaci Iris.
 [Česká specifikace s výsledky a grafy](spec/specifikace-bnn.md).
+[Návrh rozšíření E02.1 o čistý Bézierův neuron](spec/specifikace-pbn.md).
 
 ## Sestavení a spuštění
 
