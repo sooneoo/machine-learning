@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 13 |
+| Revize | 14 |
 | Stav | Implementace a referenční běhy ověřeny na Linuxu x86-64. Závěr k posouzení. |
 
 ## Cíl a rozsah
@@ -304,6 +304,57 @@ inicializaci. Průzkum vybíral šířku na jediné validační
 množině. Zobecnění vybraných šířek na nová data nelze odvodit
 z opakování inicializací nad stejným rozdělením.
 
+## Hloubka rekurze při 29 parametrech
+
+Tento experiment ověřuje, zda při pevném počtu parametrů zlepší
+více aplikací sdílené transformace validační výsledky. Používá
+rekurzivní síť se šířkou 2 a hloubkami $K=1,2,4,8,16,32,64$.
+Počet parametrů je vždy 29, z toho 10 v kodéru, 10 v jádru
+a 9 v dekodéru. Parametry zabírají 116 bajtů v FP32. S pracovními
+vektory pro jednu inferenci jde o 164 bajtů při každé hloubce.
+Dopředný výpočet má $14+8K$ hustých akumulací součinu.
+Trénovací záznam aktivací a logitů má $8K+20$ bajtů.
+
+Každý z 35 běhů začal od nuly. Pro každou hloubku jsme použili
+stejných pět seedů vah 42–46. Při shodném seedu startují modely
+ze shodných vah. Rozdělení Iris, pořadí vzorků, 1 000 epoch,
+dávka 16 a Adam s rychlostí učení 0,001 zůstaly stejné.
+Přesnost a ztrátu porovnáváme po 1 000. epoše. Limit úspěchu
+je 27 správných predikcí z 30. Testovací množinu jsme
+nevyhodnocovali.
+
+### Výsledky podle hloubky
+
+Latence je medián pěti průměrných latencí z měření jednotlivých
+běhů. Čas trénování a ztráty uvádíme rovněž jako mediány.
+
+| Hloubka | Trénovací ztráta | Validační ztráta | Správně z 30, medián [rozsah] | Běhy ≥ 90 % | Čas trénování (s) | Latence inference (µs) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 0,0122 | 0,2334 | 27 [27–28] | 5/5 | 0,018 | 0,119 |
+| 2 | 0,0064 | 0,3116 | 27 [26–28] | 4/5 | 0,024 | 0,157 |
+| 4 | 0,0067 | 0,4077 | 27 [27–28] | 5/5 | 0,034 | 0,226 |
+| 8 | 0,0082 | 0,4706 | 27 [26–28] | 4/5 | 0,054 | 0,383 |
+| 16 | 0,0178 | 0,3920 | 27 [27–27] | 5/5 | 0,097 | 0,694 |
+| 32 | 0,1349 | 0,5132 | 26 [22–28] | 2/5 | 0,183 | 1,313 |
+| 64 | 0,0976 | 0,2689 | 28 [19–28] | 3/5 | 0,438 | 2,529 |
+
+![Průběhy trénovací a validační ztráty a rozsah konečné přesnosti pro sedm hloubek](graf-e01-iris-hloubky.svg)
+
+Hloubka 1 dosáhla limitu ve všech pěti bězích a měla nejnižší
+medián validační ztráty. Hloubka 64 měla nejvyšší medián
+přesnosti, zároveň největší rozptyl a přibližně 21krát delší
+medián latence. Průběhy u hlubších variant ukazují, že se při
+stejném počtu epoch učily pomaleji. Pro tento výsledek mohou
+být důležité podmínky optimalizace. Měření neurčuje horní mez
+reprezentační schopnosti hlubších variant.
+
+Jednotkové testy prošly pro všech sedm hloubek. Pro $K=4$ se
+všech pět průběhů a konečných výsledků shodovalo se samostatným
+průzkumem šířky 2. U $K=64$ reprodukoval opakovaný běh se
+seedem 46 průběh ztrát i přesnost. Souhrn i jednotlivé
+epochové záznamy vznikají v `.cache/linux_x86_64/iris-depths/`.
+Reprodukční příkaz je v [README](../README.md).
+
 ## Závěr
 
 Rekurzivní síť dosáhla při tomto rozdělení stejné validační i
@@ -317,6 +368,12 @@ s jedinou složkou stavu. Při požadavku úspěchu ve všech pěti
 inicializacích měla nejmenší rekurzivní varianta 29 parametrů
 a nejmenší dopředná 111. Tyto hranice popisují pozorované
 chování při pevném trénovacím rozpočtu a jednom rozdělení dat.
+
+Průzkum hloubky ukazuje, že na tomto rozdělení Iris stačí k
+validačnímu cíli i 29parametrová síť s jedním krokem. Vyšší
+počet kroků při stejných 29 parametrech nepřinesl soustavné
+zlepšení. Výsledek proto nedokládá, že bylo k vyrovnání
+přesnosti nutné kompenzovat nižší počet parametrů hloubkou.
 
 ## Slovník pojmů
 

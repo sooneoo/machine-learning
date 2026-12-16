@@ -37,3 +37,9 @@ obou sítí, spustíte příkazem `bash scripts/sweep-iris-widths.sh`.
 Souhrn `runs.csv` i jednotlivé průběhy jsou v
 `.cache/linux_x86_64/iris-widths/`. Samostatný běh umožňuje nastavit
 `--seed N` a vynechat hodnocení na testu pomocí `--validation-only`.
+
+Průzkum hloubky rekurzivní sítě se šířkou 2 a 29 parametry spustíte
+příkazem `bash scripts/sweep-iris-depths.sh`. Zkouší hloubky 1 až 64
+po mocninách dvou. Souhrn `runs.csv` i jednotlivé průběhy
+`k<hloubka>-recursive-s<seed>.csv` se ukládají do
+`.cache/linux_x86_64/iris-depths/`.
