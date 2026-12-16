@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 5 |
-| Stav | Návrh modelů, trénování a měření, implementace čeká na schválení |
+| Revize | 6 |
+| Stav | Návrh modelů, měření a analýzy inference, implementace čeká na schválení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -17,6 +17,8 @@ stejné úloze dosáhnout srovnatelné validační ztráty jako čtyři samostat
 parametrizované vrstvy. První etapa fixuje hloubku výpočtu i počet vah
 v maticích každé varianty. Měření porovná průběh učení, výslednou
 ztrátu, paměťové nároky, počet parametrů a rychlost inference.
+Samostatná analýza se zaměří na to, jak se během inference mění
+vnitřní reprezentace řešení.
 
 ## Matematická úloha
 
@@ -166,7 +168,7 @@ classDiagram
     direction LR
     class Runner["Spouštěč"]
     Runner : +main()
-    note for Runner "Šest měřicích funkcí v src/main.c"
+    note for Runner "Šest měřicích funkcí a diagnostický průchod v src/main.c"
     class FF_Network
     class FF_Optimizer
     class R_Network
@@ -304,6 +306,51 @@ při stejném množství zpracovaných dat. Druhý ukáže, kolik času k tomu
 každý model potřeboval. Způsob sběru špičkové paměti a počet opakování
 časových měření upřesníme před experimentem.
 
+## Analýza průběhu inference
+
+Dopředná síť může v jednotlivých vrstvách postupně měnit reprezentaci
+grafu a zvýrazňovat rysy důležité pro cílový uzel. Síť se sdílenou
+vrstvou může opakovaným použitím stejné transformace buď sledovat
+průběžné uzly, nebo zpřesňovat odhad konečného cíle. Jde o hypotézy.
+Celý vstup je dostupný už kodéru a čtyři kroky modelu samy o sobě
+neurčují, kolik přechodů v grafu model uvnitř výpočtu provede.
+
+Samostatná diagnostická funkce v `src/main.c` vyhodnotí natrénovaný
+model zvolené varianty. Oba běhy použijí stejné předem vybrané
+záznamy ve stejném pořadí. Pro každý vzorek se zaznamená graf,
+počáteční uzel $s$, počet přechodů $k$ a referenční posloupnost
+$i_0,\ldots,i_k$. Diagnostika zachytí stav $\mathbf{h}_0$
+po kodéru, stavy $\mathbf{h}_1,\ldots,\mathbf{h}_4$ po jednotlivých
+krocích, konečné logity a výstup po softmaxu. Pět stavů znamená
+$5K=320$ hodnot typu `float` na vzorek a model, vedle vstupu a výstupu.
+Diagnostika poběží odděleně od měření rychlosti a paměti. Formát
+záznamu a rozsah diagnostické množiny zůstávají otevřené.
+
+### Možnosti vyhodnocení mezistavů
+
+| Postup | Co lze vyčíst | Náklady a omezení |
+|---|---|---|
+| Záznam aktivací | Ukáže, jak výrazně se stav mezi kroky mění. Lze sledovat například vzdálenost $\lVert\mathbf{h}_t-\mathbf{h}_{t-1}\rVert_2$ ve sdílené vrstvě. | Stačí jeden dopředný průchod na vzorek a uložení stavů. Číselná podobnost složek mezi různými vrstvami nebo sítěmi sama o sobě neurčuje jejich význam. |
+| Použití výstupního dekodéru na každý mezistav | Ukáže, od kterého kroku dává stávající dekodér vysokou pravděpodobnost správnému cíli. | Na každý dodatečný stav připadá jeden malý dopředný výpočet. Dekodér byl trénován pouze na posledním stavu, takže nízká pravděpodobnost v raném kroku sama nestačí k závěru o obsahu stavu. |
+| Lineární sonda nad každým mezistavem | Změří, jak spolehlivě lze ze stavu předpovědět konečný cíl $i_k$ nebo zvolený mezilehlý uzel $i_j$. | Vyžaduje samostatné trénování malých klasifikátorů na CPU. Všechny sondy potřebují srovnatelnou kapacitu a oddělené hodnocení. Úspěšná sonda ukazuje čitelnost informace, její využití sítí zůstává otevřené. |
+
+Pro první analýzu navrhujeme zaznamenat mezistavy a zkusit výstupní
+dekodér na všech pěti stavech. Pro každý krok porovnáme průměrnou
+křížovou entropii vůči konečnému cíli na stejných vzorcích obou
+modelů. Pro ověření vztahu mezi kroky sítě a navštívenými uzly
+navrhujeme doplnit lineární sondy. Úspěšnost každé sondy bychom
+měřili zvlášť pro jednotlivé hodnoty $k$ a pouze pro existující
+cíle $0\leq j\leq k$. Úspěšnost sond po kodéru slouží jako výchozí
+stav. U opakujících se uzlů může několik kroků odkazovat na stejný
+uzel, proto takové případy při interpretaci odlišíme.
+
+Pokles ztráty při čtení mezistavů výstupním dekodérem by podpořil
+hypotézu postupného zpřesňování odhadu. Postupný posun čitelnosti
+od $i_0$ k $i_k$ by podpořil hypotézu sledování trasy. K určení,
+zda síť určitou složku stavu
+pro predikci skutečně využívá, by bylo třeba samostatně ověřit
+dopad zásahu do stavu. Výběr postupu zbývá potvrdit.
+
 ## Návrh ověření
 
 - Dekódovat graf a počáteční uzel z vygenerovaného `X`, ověřit one-hot
@@ -324,6 +371,9 @@ každý model potřeboval. Způsob sběru špičkové paměti a počet opakován
 - Ověřit, že oba cíle Make spustí určenou variantu téhož programu.
 - Ověřit, že spouštěč volá pro každý ukazatel samostatnou měřicí
   funkci a že vyhodnocení konečných ztrát a inference zachová váhy.
+- Na stejném vstupu ověřit, že diagnostický průchod zaznamená stav po
+  kodéru a právě čtyři navazující stavy. Konečný výstup musí souhlasit
+  s běžnou inferencí při stejných parametrech.
 
 Pro srovnání zbývá schválit rozdělení trénovacích a
 hodnoticích dat, rozsah a normalizaci $k$, inicializaci parametrů,
@@ -362,3 +412,5 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Validační množina | Předem určené záznamy používané k hodnocení výsledné ztráty bez aktualizace modelu. |
 | Inference | Dopředný výpočet pravděpodobností koncového uzlu z hotového vstupu s pevnými parametry modelu. |
 | Rezidentní paměť | Část paměti procesu přítomná v operační paměti. Její špička při trénování zachytí i pracovní data a režii procesu. |
+| Aktivace | Výstup neuronu po aplikaci aktivační funkce. Vektor aktivací tvoří stav po kodéru nebo vnitřním kroku. |
+| Lineární sonda | Pomocný klasifikátor, který z pevného mezistavu předpovídá uzel grafu. Trénování sondy nemění zkoumanou síť. |
