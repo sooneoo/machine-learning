@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="574" viewBox="0 0 1024 574" role="img">
+<title>Ztráta v diagnostikách E01</title>
+<rect width="1024" height="574" fill="#ffffff"/>
+<g font-family="DejaVu Sans,sans-serif" fill="#182939">
+<text x="30" y="34" font-size="24" fill="#182939">E01 • Trénovací ztráta v diagnostikách D01–D07</text>
+<text x="30" y="61" font-size="14" fill="#182939">Křížová entropie · Adam 0,001 · dávka 64 · 4 096 vzorků na epochu · šest epoch na běh</text>
+<path d="M32,85 L58,85" fill="none" stroke="#135a75" stroke-width="3"/>
+<text x="65" y="90" font-size="13" fill="#182939">Dopředná</text>
+<path d="M165,85 L191,85" fill="none" stroke="#a84020" stroke-width="3"/>
+<text x="198" y="90" font-size="13" fill="#182939">Rekurzivní</text>
+<path d="M308,85 L334,85" fill="none" stroke="#515961" stroke-width="2" stroke-dasharray="4 3"/>
+<text x="341" y="90" font-size="13" fill="#182939">Validace v D07</text>
+<text x="50" y="125" font-size="15" fill="#182939">D01 · přechody 0</text>
+<path d="M50,257.0 L240,257.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="261.0" font-size="11" fill="#182939">0</text>
+<path d="M50,197.0 L240,197.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="201.0" font-size="11" fill="#182939">1,4</text>
+<path d="M50,137.0 L240,137.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="141.0" font-size="11" fill="#182939">2,8</text>
+<path d="M50,137 L50,257" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="47" y="274" font-size="11" fill="#182939">1</text>
+<text x="123" y="274" font-size="11" fill="#182939">3</text>
+<text x="237" y="274" font-size="11" fill="#182939">6</text>
+<text x="126" y="293" font-size="11" fill="#182939">Epocha</text>
+<polyline points="50.0,174.9 88.0,243.6 126.0,255.1 164.0,256.1 202.0,256.5 240.0,256.6" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="50.0,166.0 88.0,233.6 126.0,253.3 164.0,255.5 202.0,256.1 240.0,256.4" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="299" y="125" font-size="15" fill="#182939">D02 · přechody 1</text>
+<path d="M299,257.0 L489,257.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="261.0" font-size="11" fill="#182939">2,2</text>
+<path d="M299,197.0 L489,197.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="201.0" font-size="11" fill="#182939">2,5</text>
+<path d="M299,137.0 L489,137.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="141.0" font-size="11" fill="#182939">2,8</text>
+<path d="M299,137 L299,257" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="296" y="274" font-size="11" fill="#182939">1</text>
+<text x="372" y="274" font-size="11" fill="#182939">3</text>
+<text x="486" y="274" font-size="11" fill="#182939">6</text>
+<text x="375" y="293" font-size="11" fill="#182939">Epocha</text>
+<polyline points="299.0,140.0 337.0,158.9 375.0,170.6 413.0,175.6 451.0,182.6 489.0,187.3" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="299.0,136.9 337.0,155.4 375.0,166.6 413.0,171.3 451.0,179.7 489.0,185.3" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="548" y="125" font-size="15" fill="#182939">D03 · přechody 2</text>
+<path d="M548,257.0 L738,257.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="261.0" font-size="11" fill="#182939">2,2</text>
+<path d="M548,197.0 L738,197.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="201.0" font-size="11" fill="#182939">2,5</text>
+<path d="M548,137.0 L738,137.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="141.0" font-size="11" fill="#182939">2,8</text>
+<path d="M548,137 L548,257" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="545" y="274" font-size="11" fill="#182939">1</text>
+<text x="621" y="274" font-size="11" fill="#182939">3</text>
+<text x="735" y="274" font-size="11" fill="#182939">6</text>
+<text x="624" y="293" font-size="11" fill="#182939">Epocha</text>
+<polyline points="548.0,138.8 586.0,159.9 624.0,173.4 662.0,181.8 700.0,188.4 738.0,193.6" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="548.0,136.4 586.0,153.7 624.0,167.3 662.0,178.5 700.0,185.1 738.0,194.2" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="797" y="125" font-size="15" fill="#182939">D04 · přechody 3</text>
+<path d="M797,257.0 L987,257.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="771" y="261.0" font-size="11" fill="#182939">2,2</text>
+<path d="M797,197.0 L987,197.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="771" y="201.0" font-size="11" fill="#182939">2,5</text>
+<path d="M797,137.0 L987,137.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="771" y="141.0" font-size="11" fill="#182939">2,8</text>
+<path d="M797,137 L797,257" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="794" y="274" font-size="11" fill="#182939">1</text>
+<text x="870" y="274" font-size="11" fill="#182939">3</text>
+<text x="984" y="274" font-size="11" fill="#182939">6</text>
+<text x="873" y="293" font-size="11" fill="#182939">Epocha</text>
+<polyline points="797.0,143.2 835.0,166.9 873.0,181.9 911.0,193.8 949.0,199.1 987.0,206.4" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="797.0,137.9 835.0,159.1 873.0,176.5 911.0,188.8 949.0,194.4 987.0,204.3" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="50" y="331" font-size="15" fill="#182939">D05 · přechody 4</text>
+<path d="M50,463.0 L240,463.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="467.0" font-size="11" fill="#182939">2,2</text>
+<path d="M50,403.0 L240,403.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="407.0" font-size="11" fill="#182939">2,5</text>
+<path d="M50,343.0 L240,343.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="24" y="347.0" font-size="11" fill="#182939">2,8</text>
+<path d="M50,343 L50,463" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="47" y="480" font-size="11" fill="#182939">1</text>
+<text x="123" y="480" font-size="11" fill="#182939">3</text>
+<text x="237" y="480" font-size="11" fill="#182939">6</text>
+<text x="126" y="499" font-size="11" fill="#182939">Epocha</text>
+<polyline points="50.0,353.1 88.0,381.7 126.0,401.0 164.0,419.3 202.0,424.4 240.0,431.2" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="50.0,346.9 88.0,374.6 126.0,395.2 164.0,409.9 202.0,420.0 240.0,428.8" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="299" y="331" font-size="15" fill="#182939">D06 · přechody 0–4</text>
+<path d="M299,463.0 L489,463.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="467.0" font-size="11" fill="#182939">2,2</text>
+<path d="M299,403.0 L489,403.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="407.0" font-size="11" fill="#182939">2,5</text>
+<path d="M299,343.0 L489,343.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="273" y="347.0" font-size="11" fill="#182939">2,8</text>
+<path d="M299,343 L299,463" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="296" y="480" font-size="11" fill="#182939">1</text>
+<text x="372" y="480" font-size="11" fill="#182939">3</text>
+<text x="486" y="480" font-size="11" fill="#182939">6</text>
+<text x="375" y="499" font-size="11" fill="#182939">Epocha</text>
+<polyline points="299.0,353.5 337.0,379.9 375.0,401.8 413.0,416.7 451.0,421.8 489.0,430.2" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="299.0,348.4 337.0,371.4 375.0,395.2 413.0,410.0 451.0,421.8 489.0,428.7" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<text x="548" y="331" font-size="15" fill="#182939">D07 · přechody 0–16</text>
+<path d="M548,463.0 L738,463.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="467.0" font-size="11" fill="#182939">2,2</text>
+<path d="M548,403.0 L738,403.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="407.0" font-size="11" fill="#182939">2,5</text>
+<path d="M548,343.0 L738,343.0" fill="none" stroke="#dbe3eb" stroke-width="1"/>
+<text x="522" y="347.0" font-size="11" fill="#182939">2,8</text>
+<path d="M548,343 L548,463" fill="none" stroke="#70808d" stroke-width="1"/>
+<text x="545" y="480" font-size="11" fill="#182939">1</text>
+<text x="621" y="480" font-size="11" fill="#182939">3</text>
+<text x="735" y="480" font-size="11" fill="#182939">6</text>
+<text x="624" y="499" font-size="11" fill="#182939">Epocha</text>
+<polyline points="548.0,354.2 586.0,383.5 624.0,408.3 662.0,418.5 700.0,425.1 738.0,435.4" fill="none" stroke="#135a75" stroke-width="2.4"/>
+<polyline points="548.0,374.5 586.0,398.6 624.0,415.0 662.0,426.9 700.0,435.5 738.0,441.6" fill="none" stroke="#135a75" stroke-width="2.4" stroke-dasharray="4 3"/>
+<polyline points="548.0,346.6 586.0,374.4 624.0,399.0 662.0,412.3 700.0,422.4 738.0,433.0" fill="none" stroke="#a84020" stroke-width="2.4"/>
+<polyline points="548.0,365.4 586.0,387.5 624.0,407.9 662.0,422.3 700.0,431.3 738.0,438.8" fill="none" stroke="#a84020" stroke-width="2.4" stroke-dasharray="4 3"/>
+</g>
+</svg>
