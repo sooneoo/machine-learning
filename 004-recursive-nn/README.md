@@ -1,9 +1,18 @@
 # 004-recursive-nn
 
-Experiment porovná reprezentační schopnost dopředné neuronové sítě a sítě
-s rekurzivní smyčkou na úloze *pointer chasing*.
+Srovnání dopředné neuronové sítě a sítě se sdílenou rekurzivní vrstvou
+na úloze *pointer chasing*. [Specifikace](spec/specifikace-recursive-nn.md)
+popisuje matematiku, architekturu, podmínky a výsledky.
 
-[Specifikace](spec/specifikace-recursive-nn.md) popisuje kódování vstupu,
-architektury obou modelů a otevřené otázky. Projekt je ve fázi návrhu.
-Po implementaci spustí z adresáře projektu příkaz `make forward`
-dopřednou variantu a `make recursive` rekurzivní variantu.
+Z adresáře projektu na Linuxu x86-64 spusťte následující příkazy.
+
+```sh
+make PLATFORM=linux_x86_64 build test
+make PLATFORM=linux_x86_64 forward
+make PLATFORM=linux_x86_64 recursive
+```
+
+`make exec` spustí obě varianty postupně. Cíle vypisují výsledky na
+standardní výstup a zapisují mezistavy vybraných validačních záznamů do
+`.cache/linux_x86_64/forward-trace.csv` a
+`.cache/linux_x86_64/recursive-trace.csv`.

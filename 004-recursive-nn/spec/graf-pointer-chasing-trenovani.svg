@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="454" viewBox="0 0 1120 454" role="img">
+<title>Průběh ztráty při trénování</title>
+<desc>16 uzlů · 1–4 přechody · Adam 0,1 · 4 096 vzorků na epochu · dávka 64 · Linux x86-64</desc>
+<rect width="1120" height="454" fill="#ffffff"/>
+<g fill="#172b3b" font-family="DejaVu Sans, sans-serif">
+<text x="32" y="38" text-anchor="start" fill="#172b3b" font-size="26" font-weight="700">Průběh ztráty při trénování</text>
+<text x="32" y="65" text-anchor="start" fill="#45576a" font-size="14" font-weight="400">16 uzlů · 1–4 přechody · Adam 0,1 · 4 096 vzorků na epochu · dávka 64 · Linux x86-64</text>
+<text x="84" y="112" text-anchor="start" fill="#172b3b" font-size="18" font-weight="700">Podle množství dat</text>
+<text x="84" y="133" text-anchor="start" fill="#45576a" font-size="13" font-weight="400">Křížová entropie</text>
+<line x1="84.00" x2="535.00" y1="373.00" y2="373.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="378.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">2,6</text>
+<line x1="84.00" x2="535.00" y1="344.25" y2="344.25" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="349.25000000000006" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">2,8</text>
+<line x1="84.00" x2="535.00" y1="315.50" y2="315.50" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="320.5" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3</text>
+<line x1="84.00" x2="535.00" y1="286.75" y2="286.75" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="291.75" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,2</text>
+<line x1="84.00" x2="535.00" y1="258.00" y2="258.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="263.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,4</text>
+<line x1="84.00" x2="535.00" y1="229.25" y2="229.25" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="234.25" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,6</text>
+<line x1="84.00" x2="535.00" y1="200.50" y2="200.50" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="205.50000000000006" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,8</text>
+<line x1="84.00" x2="535.00" y1="171.75" y2="171.75" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="176.75000000000003" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">4</text>
+<line x1="84.00" x2="535.00" y1="143.00" y2="143.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="74" y="148.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">4,2</text>
+<line x1="84.00" x2="84.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="84.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">0</text>
+<line x1="194.00" x2="194.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="194.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">10</text>
+<line x1="304.00" x2="304.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="304.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">20</text>
+<line x1="414.00" x2="414.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="414.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">30</text>
+<line x1="535.00" x2="535.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="535.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">41</text>
+<line x1="84.00" x2="535.00" y1="373.00" y2="373.00" stroke="#81929f" stroke-width="1"/>
+<line x1="84.00" x2="84.00" y1="143.00" y2="373.00" stroke="#81929f" stroke-width="1"/>
+<line x1="84.00" x2="535.00" y1="348.19" y2="348.19" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5 4"/>
+<polyline points="129.06,170.60 174.11,286.95 219.17,277.11 264.22,274.42 309.28,259.54 354.34,248.53 399.39,278.28 444.45,279.96 489.50,274.24 534.56,276.44" fill="none" stroke="#155e75" stroke-width="2.6"/>
+<circle cx="129.06" cy="170.60" r="3.3" fill="#155e75"/>
+<circle cx="174.11" cy="286.95" r="3.3" fill="#155e75"/>
+<circle cx="219.17" cy="277.11" r="3.3" fill="#155e75"/>
+<circle cx="264.22" cy="274.42" r="3.3" fill="#155e75"/>
+<circle cx="309.28" cy="259.54" r="3.3" fill="#155e75"/>
+<circle cx="354.34" cy="248.53" r="3.3" fill="#155e75"/>
+<circle cx="399.39" cy="278.28" r="3.3" fill="#155e75"/>
+<circle cx="444.45" cy="279.96" r="3.3" fill="#155e75"/>
+<circle cx="489.50" cy="274.24" r="3.3" fill="#155e75"/>
+<circle cx="534.56" cy="276.44" r="3.3" fill="#155e75"/>
+<polyline points="129.06,207.07 174.11,266.41 219.17,278.43 264.22,272.54 309.28,257.39 354.34,259.70 399.39,277.83 444.45,275.31 489.50,273.34 534.56,281.83" fill="none" stroke="#ac3d10" stroke-width="2.6" stroke-dasharray="7 4"/>
+<rect x="125.66" y="203.67" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="170.71" y="263.01" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="215.77" y="275.03" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="260.82" y="269.14" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="305.88" y="253.99" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="350.94" y="256.30" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="395.99" y="274.43" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="441.05" y="271.91" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="486.10" y="269.94" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="531.16" y="278.43" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<text x="309.5" y="421" text-anchor="middle" fill="#45576a" font-size="14" font-weight="400">Zpracované vzorky (tisíce)</text>
+<text x="623" y="112" text-anchor="start" fill="#172b3b" font-size="18" font-weight="700">Podle času trénování</text>
+<text x="623" y="133" text-anchor="start" fill="#45576a" font-size="13" font-weight="400">Křížová entropie</text>
+<line x1="623.00" x2="1074.00" y1="373.00" y2="373.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="378.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">2,6</text>
+<line x1="623.00" x2="1074.00" y1="344.25" y2="344.25" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="349.25000000000006" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">2,8</text>
+<line x1="623.00" x2="1074.00" y1="315.50" y2="315.50" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="320.5" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3</text>
+<line x1="623.00" x2="1074.00" y1="286.75" y2="286.75" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="291.75" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,2</text>
+<line x1="623.00" x2="1074.00" y1="258.00" y2="258.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="263.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,4</text>
+<line x1="623.00" x2="1074.00" y1="229.25" y2="229.25" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="234.25" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,6</text>
+<line x1="623.00" x2="1074.00" y1="200.50" y2="200.50" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="205.50000000000006" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">3,8</text>
+<line x1="623.00" x2="1074.00" y1="171.75" y2="171.75" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="176.75000000000003" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">4</text>
+<line x1="623.00" x2="1074.00" y1="143.00" y2="143.00" stroke="#e1e8ed" stroke-width="1"/>
+<text x="613" y="148.0" text-anchor="end" fill="#45576a" font-size="13" font-weight="400">4,2</text>
+<line x1="623.00" x2="623.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="623.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">0</text>
+<line x1="698.17" x2="698.17" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="698.1666666666666" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">0,5</text>
+<line x1="773.33" x2="773.33" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="773.3333333333333" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">1</text>
+<line x1="848.50" x2="848.50" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="848.5" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">1,5</text>
+<line x1="923.67" x2="923.67" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="923.6666666666666" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">2</text>
+<line x1="998.83" x2="998.83" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="998.8333333333334" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">2,5</text>
+<line x1="1074.00" x2="1074.00" y1="143.00" y2="373.00" stroke="#edf1f4" stroke-width="1"/>
+<text x="1074.0" y="394" text-anchor="middle" fill="#45576a" font-size="13" font-weight="400">3</text>
+<line x1="623.00" x2="1074.00" y1="373.00" y2="373.00" stroke="#81929f" stroke-width="1"/>
+<line x1="623.00" x2="623.00" y1="143.00" y2="373.00" stroke="#81929f" stroke-width="1"/>
+<line x1="623.00" x2="1074.00" y1="348.19" y2="348.19" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5 4"/>
+<polyline points="664.81,170.60 701.55,286.95 736.62,277.11 768.55,274.42 799.88,259.54 831.93,248.53 863.05,278.28 894.30,279.96 925.41,274.24 955.69,276.44" fill="none" stroke="#155e75" stroke-width="2.6"/>
+<circle cx="664.81" cy="170.60" r="3.3" fill="#155e75"/>
+<circle cx="701.55" cy="286.95" r="3.3" fill="#155e75"/>
+<circle cx="736.62" cy="277.11" r="3.3" fill="#155e75"/>
+<circle cx="768.55" cy="274.42" r="3.3" fill="#155e75"/>
+<circle cx="799.88" cy="259.54" r="3.3" fill="#155e75"/>
+<circle cx="831.93" cy="248.53" r="3.3" fill="#155e75"/>
+<circle cx="863.05" cy="278.28" r="3.3" fill="#155e75"/>
+<circle cx="894.30" cy="279.96" r="3.3" fill="#155e75"/>
+<circle cx="925.41" cy="274.24" r="3.3" fill="#155e75"/>
+<circle cx="955.69" cy="276.44" r="3.3" fill="#155e75"/>
+<polyline points="656.76,207.07 689.31,266.41 724.93,278.43 761.74,272.54 822.69,257.39 856.46,259.70 886.43,277.83 920.74,275.31 970.92,273.34 1016.23,281.83" fill="none" stroke="#ac3d10" stroke-width="2.6" stroke-dasharray="7 4"/>
+<rect x="653.36" y="203.67" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="685.91" y="263.01" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="721.53" y="275.03" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="758.34" y="269.14" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="819.29" y="253.99" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="853.06" y="256.30" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="883.03" y="274.43" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="917.34" y="271.91" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="967.52" y="269.94" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<rect x="1012.83" y="278.43" width="6.8" height="6.8" fill="#fff" stroke="#ac3d10" stroke-width="1.8"/>
+<text x="848.5" y="421" text-anchor="middle" fill="#45576a" font-size="14" font-weight="400">Uplynulý čas (s, medián pěti běhů)</text>
+<line x1="777.00" x2="799.00" y1="83.00" y2="83.00" stroke="#155e75" stroke-width="2.8"/>
+<text x="805" y="88" text-anchor="start" fill="#155e75" font-size="13" font-weight="700">Dopředná síť</text>
+<line x1="922.00" x2="944.00" y1="83.00" y2="83.00" stroke="#ac3d10" stroke-width="2.8" stroke-dasharray="7 4"/>
+<text x="950" y="88" text-anchor="start" fill="#ac3d10" font-size="13" font-weight="700">Rekurzivní síť</text>
+<line x1="32.00" x2="56.00" y1="441.00" y2="441.00" stroke="#64748b" stroke-width="1.8" stroke-dasharray="5 4"/>
+<text x="63" y="445" text-anchor="start" fill="#45576a" font-size="12" font-weight="400">Rovnoměrná predikce, ln(16) ≈ 2,773</text>
+</g>
+</svg>

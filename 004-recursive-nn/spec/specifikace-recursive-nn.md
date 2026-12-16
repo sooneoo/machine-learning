@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 7 |
-| Stav | Návrh výpočtu, trénování a provedení v C, implementace čeká na schválení |
+| Revize | 8 |
+| Stav | Implementováno a ověřeno na Linuxu x86-64, závěr k posouzení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -46,7 +46,7 @@ Jeho části následují v tomto pořadí.
 |---|---:|---|
 | Orientovaný graf | $N^2=256$ | Po jednom one-hot vektoru délky $N$ pro každý zdrojový uzel. Prvek $A_{ij}$ je $1$ právě tehdy, když $p(i)=j$. |
 | Počáteční uzel | $N=16$ | One-hot vektor $\mathbf{e}_s$. |
-| Počet přechodů | $1$ | Normalizovaná hodnota $k$. Rozsah hodnot $k$ a pravidlo normalizace zůstávají otevřené. |
+| Počet přechodů | $1$ | Hodnota $k/4$, kde $k\in\{1,2,3,4\}$. |
 
 Výstupem obou modelů je vektor pravděpodobností
 $\hat{\mathbf{y}}\in\mathbb{R}^{16}$. Každá složka odpovídá jednomu
@@ -126,9 +126,9 @@ flowchart LR
 | Zpracování vnitřní reprezentace | 16 384 | 4 096 |
 | Celkem | 34 880 | 22 592 |
 
-Tabulka uvádí počty vah bez případných aditivních posunů. Při použití
-jednoho posunu na každý výstup husté vrstvy bude mít dopředná síť
-celkem 35 216 parametrů a rekurzivní síť 22 736. Oba modely provedou
+Tabulka uvádí počty vah. Implementace navíc trénuje jeden aditivní
+posun na každý výstup husté vrstvy. Dopředná síť má celkem 35 216
+parametrů a rekurzivní síť 22 736. Oba modely provedou
 stejný počet násobení ve vnitřních hustých vrstvách. Při shodných
 parametrech kodéru a dekodéru a při $W_t=W_R$ a
 $\mathbf{b}_t=\mathbf{b}_R$ pro každý krok mají obě sítě shodný
@@ -234,9 +234,12 @@ Sdílená vrstva má jednu sadu momentů a aktualizuje se jednou za dávku.
 Z `003-dense` přebíráme rozdělení na spouštěč, síť a optimalizátor.
 Spouštěč řídí běh experimentu a měření. Síť drží parametry a provádí
 dopředný výpočet. Optimalizátor počítá gradienty a aktualizuje parametry
-své sítě. Výchozím návrhem podle `003-dense` je vlastnictví sítě hodnotou
-uvnitř optimalizátoru. Rozhraní pro vytvoření sítě a optimalizátoru
-i přesné signatury dopředného výpočtu a trénování zůstávají otevřené.
+své sítě. Podle `003-dense` vlastní optimalizátor síť jako vložený
+člen. Volání `ff_optimizer_init` a `r_optimizer_init` inicializují
+objekty v paměti volajícího. Rozhraní sítí poskytují výpočet
+logitů, pravděpodobností a úplného dopředného záznamu. Optimalizátory
+poskytují zvlášť funkci `*_optimizer_backward` pro jednu dávku a
+`*_optimizer_update` pro její následnou aktualizaci.
 
 | Modul | Zdrojový soubor | Odpovědnost |
 |---|---|---|
@@ -250,8 +253,8 @@ Dvojice modulů pro dopředný a rekurzivní model jsou vzájemně nezávislé.
 Společný je modul `Dataset` a formát jeho záznamu. V `003-dense` dostával
 optimalizátor připravená pole vstupů a cílů. Zde dostane objekt
 `Dataset` a vyžádá si z něj jednotlivé záznamy. Síť dostává přímo
-vektor `X`, takže nezávisí na generátoru. Návrh umisťuje rozhraní
-modulů do `include/ff/`, `include/recursive/` a `include/dataset/`.
+vektor `X`, takže nezávisí na generátoru. Rozhraní modulů jsou
+v `include/ff/`, `include/recursive/` a `include/dataset/`.
 
 ```mermaid
 classDiagram
@@ -310,9 +313,15 @@ před dalším voláním `dataset_record` nad stejným objektem. Další
 volání přepíše obsah na stejné adrese. Po skončení životnosti
 `Dataset` pozbývá platnosti i ukazatel na jeho záznam.
 
-Zatím je otevřený způsob inicializace `Dataset`, rozdělení náhodných
-voleb a nastavení generátoru pro reprodukovatelné srovnání obou
-variant.
+Volající inicializuje `Dataset` nastavením členu `rng_state`.
+SplitMix64 losuje ze samostatné posloupnosti každého objektu.
+Počáteční uzel a každý následník mají rovnoměrné rozdělení mezi
+16 uzlů a počet přechodů rovnoměrné rozdělení mezi jeden až
+čtyři. Graf může obsahovat cykly i hrany uzlu do sebe. Trénování
+používá seed `0xa6c172e34b592d08` a validace `0xcd59b7248a10f63e`.
+Při přehrání obou konkrétních posloupností nezávislá kontrola
+potvrdila 40 960 unikátních trénovacích a 4 096 unikátních
+validačních grafů bez průniku.
 
 ### Numerický výpočet výstupu a ztráty
 
@@ -338,12 +347,15 @@ výpočet prochází po řádcích, spočítá skalární součin a u kodéru
 a vnitřních vrstev použije `tanhf`. Pro softmax a ztrátu použije
 posunuté logity a funkce `expf` a `logf`.
 
-| Část sítě | Navržené rozměry polí vah v C |
+| Část sítě | Logické rozměry polí vah v C |
 |---|---|
 | Kodér obou variant | `[K][INPUT_COUNT]`, kde `INPUT_COUNT` je 273 |
 | Vnitřní vrstvy `FF_Network` | `[T][K][K]`, vnější index vybírá jednu ze čtyř matic |
 | Vnitřní vrstva `R_Network` | `[K][K]`, všechny kroky používají tutéž matici |
 | Dekodér obou variant | `[N][K]` |
+
+Každá matice je v C ploché pole v řádkovém pořadí. V dopředné
+síti tvoří prostřední vrstvy čtyři taková pole.
 
 Optimalizátor má vedle modelu pole akumulovaných gradientů a dvě pole
 momentů se stejnou strukturou jako parametry příslušné sítě. Pro $P$
@@ -352,11 +364,10 @@ hodnot typu `float`. K nim patří skalární stav Adamu a pracovní
 data jednoho vzorku. Špička rezidentní paměti procesu se zjistí
 samostatným měřením.
 
-Spouštěč vytvoří stav pouze pro vybranou variantu. Navržené rozhraní
-inicializuje síť přímo v objektu optimalizátoru bez mezilehlé kopie
-parametrů. Pracovní vektory jednoho vzorku mají pevnou velikost.
-Pokud úložiště optimalizátoru bude potřebovat dynamickou paměť,
-použije `lib/alloc` a platnost alokace se ověří při vytvoření objektu.
+Spouštěč vytvoří stav vybrané varianty v automatickém objektu se
+sjednoceným úložištěm pro obě varianty. Inicializace sestaví síť
+přímo v objektu optimalizátoru bez mezilehlé kopie parametrů.
+Model, generátor a trénovací pracovní pole mají pevnou velikost.
 
 Podle `003-dense` si trénovací dopředný průchod ponechá stav po
 aktivaci. Zde je to pole `[T + 1][K]`, které obsahuje stav kodéru
@@ -364,7 +375,7 @@ a všech čtyř kroků. Z těchto hodnot lze určit derivaci `tanh`
 bez ukládání hodnot před aktivací. Stačí pracovní data pro jeden
 vzorek, protože zpětný výpočet ho zpracuje před vyžádáním dalšího
 záznamu z `Dataset`. Diagnostika může použít stejné uložené stavy.
-Pro běžnou inferenci navrhujeme střídat dva vektory délky `K`.
+Při běžné inferenci se střídají dva vektory délky `K`.
 Vrstva čte celý předchozí stav a zapisuje do druhého vektoru.
 Dva vektory omezí pracovní paměť inference na $2K$ hodnot pro vnitřní
 stavy. Ověření porovná její výstup s průchodem, který uchovává
@@ -378,8 +389,9 @@ aktualizaci parametrů. Spouštěč předá optimalizátoru inicializovaný
 a pro každý záznam provede dopředný a hned poté zpětný průchod.
 Příspěvky přičte přímo do příslušných polí. Rekurzivní průchod
 použije při všech čtyřech krocích totéž pole gradientů sdílené
-vrstvy. Na konci dávky se gradienty i ztráta vydělí skutečným
-počtem vzorků.
+vrstvy. Na konci zpětného průchodu se ztráta vydělí skutečným
+počtem vzorků. Akumulované gradienty se násobí převráceným počtem
+vzorků přímo při průchodu Adamem.
 
 Při zpětném součinu $M_t^\top\boldsymbol{\delta}_t$ se prochází
 uložené řádky matice $M_t$. Pro každý řádek se jeho hodnoty
@@ -423,20 +435,20 @@ Hustá verze má jednoduchý souvislý přístup k matici a poskytuje
 referenci pro obě varianty. Verze využívající one-hot kódování
 sníží počet použitých členů na $N+2=18$ na výstup kodéru. Vyžaduje
 průchod zakódovaným vstupem a nepřímý přístup k vybraným vahám.
-Pro první verzi je navržen souvislý hustý výpočet. Případné
-zrychlení je třeba schválit a porovnat s touto verzí na shodných
-vstupech, včetně ověření shody výstupů a gradientů kodéru.
+Měřená verze používá souvislý hustý výpočet. Varianta využívající
+one-hot strukturu zůstává otevřená pro srovnání na shodných vstupech
+s kontrolou výstupů a gradientů kodéru.
 
 ## Spouštění
 
-Projekt bude mít jeden spustitelný program. Cíle `make forward`
-a `make recursive` jej spustí s příslušným přepínačem příkazové
+Projekt má jeden spustitelný program. Cíle `make forward`
+a `make recursive` jej spouštějí s příslušným přepínačem příkazové
 řádky. `main()` v `src/main.c` podle přepínače zavolá funkci
 pro zvolenou variantu. Oba cíle používají stejná pravidla sestavení.
 Volba varianty přes cíle Make je pro tento experiment výslovně
 zvolenou výjimkou z výchozího postupu repozitáře.
 
-Spouštěč v `src/main.c` bude mít samostatnou měřicí funkci pro každý
+Spouštěč v `src/main.c` má samostatnou měřicí funkci pro každý
 ze šesti ukazatelů. Měřicí funkce volají rozhraní příslušné sítě
 a optimalizátoru.
 
@@ -447,18 +459,23 @@ a optimalizátoru.
 | Algoritmus aktualizace | Adam |
 | Rychlost učení $\alpha$ | $0{,}1$ |
 | Počet epoch | 10 |
+| Záznamů na epochu | 4 096 |
+| Záznamů v dávce | 64 |
+| Aktualizací za běh | 640 |
+| Validační záznamy | 4 096 |
 | Počet vnitřních kroků na jeden vstup | 4 |
 
-Pro první běh navrhujeme převzít koeficienty Adamu z experimentu `003-dense`,
-$\beta_1=0{,}9$, $\beta_2=0{,}999$ a $\varepsilon=10^{-8}$.
+Koeficienty Adamu jsou z experimentu `003-dense`, $\beta_1=0{,}9$,
+$\beta_2=0{,}999$ a $\varepsilon=10^{-8}$. Počáteční posuny jsou
+nulové. Každá matice dostane rovnoměrně rozdělené váhy na intervalu
+$[-a,a)$, kde $a=\sqrt{6/(n_{\mathrm{in}}+n_{\mathrm{out}})}$
+je Glorotova mez a $n_{\mathrm{in}}$, $n_{\mathrm{out}}$ jsou její
+vstupní a výstupní rozměry. Obě varianty použijí seed vah 42.
+Počáteční kodér, dekodér a první vnitřní matice jsou mezi běhy
+shodné. Zbývající dopředné matice mají vlastní náhodné tahy.
 
-Generátor vrací záznamy průběžně. Pro přesné vymezení epochy je třeba
-určit počet záznamů na epochu a velikost dávky. Aktualizace po každém
-záznamu dává více kroků Adamu a gradient závisí na jediném vzorku.
-Při nezávislém vzorkování průměrování gradientů v dávce snižuje
-jejich kolísání. Větší dávka při stejném počtu záznamů znamená méně
-aktualizací. Dávku lze zpracovat postupně s jediným záznamem a
-průběžným součtem gradientů.
+Vzorky vznikají průběžně. Optimalizátor zpracuje dávku s jediným
+záznamem v paměti a s průběžným součtem gradientů.
 
 ## Metodika srovnání
 
@@ -487,11 +504,15 @@ stavem vah. Posloupnost trénovacích záznamů musí být reprodukovatelná,
 aby ji oba běhy i konečné vyhodnocení mohly přehrát i bez uložení
 všech záznamů do paměti.
 
-Obě křivky ztráty zobrazíme po měření ve statickém grafu se dvěma
-pohledy, podle počtu záznamů a podle času. První ukáže pokles ztráty
-při stejném množství zpracovaných dat. Druhý ukáže, kolik času k tomu
-každý model potřeboval. Způsob sběru špičkové paměti a počet opakování
-časových měření upřesníme před experimentem.
+Časy vycházejí z monotónních hodin. Špičku rezidentní paměti
+získává linuxový HAL z hodnoty `VmHWM` v `/proc/self/status`
+bezprostředně po trénování. Měření využilo Linux x86-64, Intel
+Core i7-3537U, GCC 16.2.1 s `-O2` a přidělení k logickému CPU 0
+pomocí `taskset`. Každá varianta se změřila pětkrát od stejné
+inicializace, s pořadím variant střídaným mezi dvojicemi.
+Při měření inference se použilo 128 předem zakódovaných vstupů,
+24 průchodů sadou na opakování, jedno zahřátí a sedm měřených
+opakování. Čas zahrnuje i kontrolní součet vybraných výstupů.
 
 ## Analýza průběhu inference
 
@@ -510,8 +531,11 @@ $i_0,\ldots,i_k$. Diagnostika zachytí stav $\mathbf{h}_0$
 po kodéru, stavy $\mathbf{h}_1,\ldots,\mathbf{h}_4$ po jednotlivých
 krocích, konečné logity a výstup po softmaxu. Pět stavů znamená
 $5K=320$ hodnot typu `float` na vzorek a model, vedle vstupu a výstupu.
-Diagnostika poběží odděleně od měření rychlosti a paměti. Formát
-záznamu a rozsah diagnostické množiny zůstávají otevřené.
+Diagnostika běží odděleně od měření rychlosti a paměti. Formát
+záznamu je CSV. Souhrn používá celou validační množinu a úplné
+vektory se ukládají pro první čtyři vzorky každé délky trasy.
+Souhrn navíc počítá podíl aktivací v oblasti $|h|\geq0{,}99$
+a četnosti konečných predikcí jednotlivých uzlů.
 
 ### Možnosti vyhodnocení mezistavů
 
@@ -521,8 +545,8 @@ záznamu a rozsah diagnostické množiny zůstávají otevřené.
 | Použití výstupního dekodéru na každý mezistav | Ukáže, od kterého kroku dává stávající dekodér vysokou pravděpodobnost správnému cíli. | Na každý dodatečný stav připadá jeden malý dopředný výpočet. Dekodér byl trénován pouze na posledním stavu, takže nízká pravděpodobnost v raném kroku sama nestačí k závěru o obsahu stavu. |
 | Lineární sonda nad každým mezistavem | Změří, jak spolehlivě lze ze stavu předpovědět konečný cíl $i_k$ nebo zvolený mezilehlý uzel $i_j$. | Vyžaduje samostatné trénování malých klasifikátorů na CPU. Všechny sondy potřebují srovnatelnou kapacitu a oddělené hodnocení. Úspěšná sonda ukazuje čitelnost informace, její využití sítí zůstává otevřené. |
 
-Pro první analýzu navrhujeme zaznamenat mezistavy a zkusit výstupní
-dekodér na všech pěti stavech. Pro každý krok porovnáme průměrnou
+První analýza používá výstupní dekodér na všech pěti stavech.
+Pro každý krok porovnává průměrnou
 křížovou entropii vůči konečnému cíli na stejných vzorcích obou
 modelů. Pro ověření vztahu mezi kroky sítě a navštívenými uzly
 navrhujeme doplnit lineární sondy. Úspěšnost každé sondy bychom
@@ -536,7 +560,7 @@ hypotézu postupného zpřesňování odhadu. Postupný posun čitelnosti
 od $i_0$ k $i_k$ by podpořil hypotézu sledování trasy. K určení,
 zda síť určitou složku stavu
 pro predikci skutečně využívá, by bylo třeba samostatně ověřit
-dopad zásahu do stavu. Výběr postupu zbývá potvrdit.
+dopad zásahu do stavu. Lineární sondy zůstávají možností další etapy.
 
 ## Návrh ověření
 
@@ -566,18 +590,65 @@ dopad zásahu do stavu. Výběr postupu zbývá potvrdit.
   kodéru a právě čtyři navazující stavy. Konečný výstup musí souhlasit
   s běžnou inferencí při stejných parametrech.
 
-Pro srovnání zbývá schválit rozdělení trénovacích a
-hodnoticích dat, rozsah a normalizaci $k$, inicializaci parametrů,
-použití aditivních posunů a parametry měření. Test shody
-ověřuje matematickou ekvivalenci pro totožné parametry. Samostatné
-trénování ukáže, jak se obě varianty učí za stejných podmínek.
-Samotný neúspěch trénování nestačí k určení meze reprezentační
-schopnosti.
+Ekvivalenci a gradienty ověřují testy v `tests/main.c`. Oba cíle
+spouštění a diagnostické záznamy byly ověřeny na `linux_x86_64`.
+Nezávislá kontrola v CSV ověřila délky vektorů i referenční
+posloupnost hran podle uloženého grafu. Běžné příkazy uvádí
+[README](../README.md).
+
+## Naměřené výsledky
+
+| Ukazatel | Dopředná síť | Rekurzivní síť |
+|---|---:|---:|
+| Čas trénování v sekundách, medián a rozsah | 2,21 [2,14–7,96] | 2,62 [2,39–9,00] |
+| Špička rezidentní paměti v MiB, medián | 2,73 | 2,54 |
+| Trénovatelné parametry | 35 216 | 22 736 |
+| Konečná trénovací ztráta | 3,1364 | 3,0678 |
+| Konečná validační ztráta | 3,1156 | 3,0480 |
+| Validační přesnost | 6,42 % | 6,42 % |
+| Inference v µs na vzorek, medián a rozsah | 34,5 [30,5–44,8] | 38,5 [31,8–81,3] |
+
+![Trénovací ztráta podle množství dat a uplynulého času](graf-pointer-chasing-trenovani.svg)
+
+Obě sítě snížily ztrátu hlavně v prvních dvou epochách. Pak
+hodnoty kolísaly a zůstaly nad ztrátou rovnoměrné predikce
+$\ln(16)\approx2{,}773$. Tabulka uvádí konečné ztráty po přehrání
+trénovací a validační množiny s pevnými vahami.
+Výsledky ztráty a přesnosti se při zopakování se stejnou
+inicializací shodovaly. Všechny predikce na validaci u obou modelů
+ukazovaly na uzel 2. Nižší křížová entropie rekurzivní varianty
+se tedy neprojevila změnou předpovězených uzlů.
+
+Sdílená vrstva ušetřila 12 480 parametrů, tedy 35,4 % vzhledem
+k dopředné síti. Společně s gradienty a dvěma poli Adamu to
+představuje 195 KiB rozdílu v uložených hodnotách `float`.
+Naměřený rozdíl mediánů špiček procesu byl přibližně 0,19 MiB.
+Mediány času vyšly nižší u dopředné varianty. Rozsahy běhů se
+překrývaly a obě varianty výrazně zpomalily ve čtvrtém měření.
+Z těchto časů nelze odvodit stabilní výkonnostní výhodu.
+
+### Pozorování mezistavů
+
+![Ztráta dekodéru a podíl saturovaných aktivací po jednotlivých krocích](graf-pointer-chasing-inference.svg)
+
+U obou sítí ztráta při čtení mezistavů stejným výstupním
+dekodérem mezi kroky klesala i rostla. V posledním stavu měly
+všechny zaznamenané složky na validační množině absolutní
+hodnotu alespoň 0,99. Derivace `tanh` je v takové oblasti nejvýše
+$1-0{,}99^2=0{,}0199$. To dokládá silnou saturaci aktivací při
+vyhodnocení. Vliv rychlosti učení na vznik saturace by vyžadoval
+kontrolované srovnání. Mezistavy neposkytly důkaz postupného
+zpřesňování odhadu nebo sledování jednotlivých hran. Použitý
+dekodér byl trénován pouze na posledním stavu.
 
 ## Závěr
 
-Zvolený návrh umožní porovnat sdílené a samostatné parametry při stejné
-hloubce výpočtu. Výsledek srovnání zatím není znám.
+Při Adamu s rychlostí učení 0,1 oba modely po deseti epochách
+na validačních grafech předpovídaly jediný uzel. Výsledek
+umožňuje porovnat počty parametrů a paměťové nároky, otázka
+reprezentační schopnosti zůstává otevřená. K jejímu posouzení
+je třeba ověřit, za jakých trénovacích podmínek se modely
+naučí úlohu řešit, a zopakovat srovnání s více inicializacemi.
 
 ## Slovník pojmů
 
@@ -607,3 +678,4 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Lineární sonda | Pomocný klasifikátor, který z pevného mezistavu předpovídá uzel grafu. Trénování sondy nemění zkoumanou síť. |
 | Vnější součin | Součin sloupcového vektoru odchylek a řádkového vektoru vstupů vrstvy. Jeho prvky tvoří příspěvky ke gradientům jednotlivých vah. |
 | Centrální diference | Odhad derivace z rozdílu ztrát při stejně velké kladné a záporné změně zvoleného parametru. |
+| Saturace aktivace | Oblast blízko krajních hodnot hyperbolického tangentu, kde je jeho derivace malá. Pro diagnostiku se zde počítají hodnoty s absolutní velikostí alespoň 0,99. |
