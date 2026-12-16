@@ -43,3 +43,8 @@ příkazem `bash scripts/sweep-iris-depths.sh`. Zkouší hloubky 1 až 64
 po mocninách dvou. Souhrn `runs.csv` i jednotlivé průběhy
 `k<hloubka>-recursive-s<seed>.csv` se ukládají do
 `.cache/linux_x86_64/iris-depths/`.
+
+Společnou změnu hloubky 1 až 64 a šířky 7 až 1 spustíte příkazem
+`bash scripts/sweep-iris-depths.sh shrinking`. Souhrn `runs.csv`
+a soubory `k<hloubka>-w<šířka>-recursive-s<seed>.csv` se ukládají do
+`.cache/linux_x86_64/iris-depth-width/`.

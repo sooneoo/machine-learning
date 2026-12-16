@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 14 |
+| Revize | 15 |
 | Stav | Implementace a referenční běhy ověřeny na Linuxu x86-64. Závěr k posouzení. |
 
 ## Cíl a rozsah
@@ -355,6 +355,60 @@ seedem 46 průběh ztrát i přesnost. Souhrn i jednotlivé
 epochové záznamy vznikají v `.cache/linux_x86_64/iris-depths/`.
 Reprodukční příkaz je v [README](../README.md).
 
+## Rostoucí hloubka a klesající počet parametrů
+
+Doplňkový experiment mění dvě veličiny zároveň. Hloubku vždy
+zdvojnásobí a šířku sníží o jednu složku. Šířka začíná na 7,
+aby měla všechna měření různý počet parametrů a poslední síť
+měla nejmenší kladnou šířku 1. Sdílené jádro a zbytek architektury
+jsou stejné. Pro šířku $d$ a $K$ kroků má síť
+$2d^2+9d+3$ parametrů a její dopředný výpočet obsahuje
+$7d+2Kd^2$ hustých akumulací součinu.
+
+Protokol zůstává stejný jako v předchozím průzkumu hloubky.
+Každý z 35 běhů začal od nuly, opět se seedy vah 42–46.
+Použili jsme stejné rozdělení Iris, stejné pořadí vzorků,
+1 000 epoch, dávku 16 a Adam s rychlostí učení 0,001.
+Limit 27 z 30 vyhodnocujeme po poslední epoše na validaci.
+Testovací množinu jsme nevyhodnocovali.
+
+| Hloubka | Šířka | Parametry | Validační ztráta, medián | Správně z 30, medián [rozsah] | Běhy ≥ 90 % | Latence inference (µs) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 7 | 164 | 0,2954 | 27 [27–28] | 5/5 | 0,296 |
+| 2 | 6 | 129 | 0,4129 | 27 [27–28] | 5/5 | 0,349 |
+| 4 | 5 | 98 | 0,3619 | 28 [27–28] | 5/5 | 0,489 |
+| 8 | 4 | 71 | 0,6219 | 27 [26–28] | 3/5 | 0,745 |
+| 16 | 3 | 48 | 0,5637 | 27 [26–28] | 4/5 | 1,014 |
+| 32 | 2 | 29 | 0,5132 | 26 [22–28] | 2/5 | 1,309 |
+| 64 | 1 | 14 | 0,4682 | 20 [19–28] | 2/5 | 1,787 |
+
+![Průběhy trénovací a validační ztráty při současné změně hloubky a šířky](graf-e01-iris-hloubka-sirka.svg)
+
+Na této posloupnosti byl nejmenší úspěšný model ve všech
+pěti inicializacích model s 98 parametry. Předchozí pokus
+ukázal, že síť s 29 parametry a jedním nebo čtyřmi kroky
+splnila stejný limit ve všech pěti inicializacích. Volba
+kombinace šířky a hloubky je tedy důležitější než tvrzení
+o jednoduché kompenzaci.
+
+Dílčí srovnání při zachování šířky poskytuje předchozí průzkum.
+U šířky 1 zvýšil přechod ze čtyř na 64 kroků počet úspěchů
+z 1/5 na 2/5. Limit navíc překročil seed 43. U šířky 2
+změna ze čtyř na 32 kroků snížila počet úspěchů z 5/5 na 2/5.
+
+Ve zkoumané posloupnosti klesla velikost parametrů z 656
+na 56 bajtů, zatímco trénovací záznam aktivací a logitů
+narostl z 68 na 272 bajtů. Průměrná latence inference
+v tabulce je medián pěti průměrných latencí z jednotlivých
+běhů. Mezi krajními variantami vzrostla přibližně šestkrát.
+
+Jednotkové testy prošly pro všech sedm kombinací. Překryvy
+$K=4,d=5$ a $K=32,d=2$ reprodukovaly trénovací a validační
+křivky i konečné výsledky všech pěti předchozích běhů.
+Souhrn a jednotlivé epochové záznamy vznikají v
+`.cache/linux_x86_64/iris-depth-width/`. Reprodukční příkaz
+uvádí [README](../README.md).
+
 ## Závěr
 
 Rekurzivní síť dosáhla při tomto rozdělení stejné validační i
@@ -374,6 +428,12 @@ validačnímu cíli i 29parametrová síť s jedním krokem. Vyšší
 počet kroků při stejných 29 parametrech nepřinesl soustavné
 zlepšení. Výsledek proto nedokládá, že bylo k vyrovnání
 přesnosti nutné kompenzovat nižší počet parametrů hloubkou.
+
+Při společném snižování šířky a zvyšování hloubky zůstala
+klasifikace s velmi malým modelem v některých inicializacích
+možná. Celá posloupnost ale nepotvrdila spolehlivou kompenzaci
+úbytku parametrů. Protože se měnily dvě veličiny současně,
+je při interpretaci třeba zohlednit i srovnání při stejné šířce.
 
 ## Slovník pojmů
 
