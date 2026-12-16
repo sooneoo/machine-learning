@@ -17,4 +17,6 @@ standardní výstup a zapisují mezistavy vybraných validačních záznamů do
 `.cache/linux_x86_64/forward-trace.csv` a
 `.cache/linux_x86_64/recursive-trace.csv`.
 
-Výchozí běh trénuje 100 epoch Adamem s rychlostí učení 0,001.
+Průměrná trénovací ztráta se vypíše hned po každé epoše, i při
+přesměrování výstupu do souboru. Konečné vyhodnocení následuje po
+trénování. Počet epoch určuje `EPOCHS` v `src/main.c`.

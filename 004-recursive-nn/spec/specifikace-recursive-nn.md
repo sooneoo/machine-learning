@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 9 |
+| Revize | 10 |
 | Stav | Implementováno a ověřeno na Linuxu x86-64, závěr k posouzení |
 | Datum | 2026-12-16 |
 
@@ -456,7 +456,7 @@ a optimalizátoru.
 
 ## Podmínky trénování
 
-| Nastavení | Aktuální běh obou variant |
+| Nastavení | Referenční měření obou variant pro 100 epoch |
 |---|---|
 | Algoritmus aktualizace | Adam |
 | Rychlost učení $\alpha$ | $0{,}001$ |
@@ -491,7 +491,7 @@ stroji se stejnou konfigurací sestavení a numerickou přesností.
 
 | Ukazatel | Způsob měření |
 |---|---|
-| Rychlost učení | Pro každou epochu zaznamenat průměr ztrát vzorků v okamžiku jejich zpracování, kumulativní počet záznamů a uplynulý čas trénování v sekundách. Čas zahrnuje generování záznamů, dopředný a zpětný výpočet a aktualizace Adamu. Výpis a závěrečné vyhodnocení proběhnou mimo měřený úsek. |
+| Rychlost učení | Po každé epoše ihned vypsat průměr ztrát vzorků v okamžiku jejich zpracování, kumulativní počet záznamů a součet dob trénování dokončených epoch v sekundách. Čas zahrnuje generování záznamů, dopředný a zpětný výpočet a aktualizace Adamu. Výpis a závěrečné vyhodnocení proběhnou mimo měřený úsek. |
 | Špičková paměť při trénování | Zaznamenat maximum rezidentní paměti procesu v samostatném běhu varianty od inicializace do konce trénování. Uvést hodnotu v MiB ($1\,\mathrm{MiB}=2^{20}\,\mathrm{B}$). Hodnota zahrnuje síť, gradienty, stav Adamu, pracovní data i režii procesu. |
 | Počet parametrů | Sečíst všechny trénovatelné váhy a případné aditivní posuny. Parametry sdílené vrstvy počítat jednou. Pole gradientů a momentů Adamu patří do spotřeby paměti. |
 | Konečná trénovací ztráta | Po poslední epoše přehrát stejnou posloupnost trénovacích záznamů a spočítat průměrnou křížovou entropii s konečnými vahami, bez aktualizací. |
@@ -508,6 +508,11 @@ stavů vah. Konečná trénovací ztráta se vyhodnotí zvlášť s jediným
 stavem vah. Posloupnost trénovacích záznamů musí být reprodukovatelná,
 aby ji oba běhy i konečné vyhodnocení mohly přehrát i bez uložení
 všech záznamů do paměti.
+
+Spouštěč zapíše hlavičku CSV před trénováním a po každé dokončené
+epoše vypíše a vyprázdní výstupní buffer. Řádky jsou dostupné i
+při čtení výstupu přes rouru. Závěrečný souhrn následuje po
+trénování a vyhodnocení.
 
 Časy vycházejí z monotónních hodin. Špičku rezidentní paměti
 získává linuxový HAL z hodnoty `VmHWM` v `/proc/self/status`
@@ -660,7 +665,7 @@ stavu saturováno přibližně 98 % složek dopředné sítě a 87 %
 složek rekurzivní sítě. Současně výrazně zeslábl gradient kodéru.
 Nižší rychlost učení tak přímo pomohla při stejném rozpočtu vzorků.
 
-### Aktuální nastavení s rychlostí učení 0,001 a 100 epochami
+### Měření s rychlostí učení 0,001 a 100 epochami
 
 | Ukazatel | Dopředná síť | Rekurzivní síť |
 |---|---:|---:|

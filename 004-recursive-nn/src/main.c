@@ -43,11 +43,6 @@ typedef struct {
 
 typedef struct {
     double loss;
-    double seconds;
-} EpochResult;
-
-typedef struct {
-    double loss;
     double accuracy;
 } Evaluation;
 
@@ -59,18 +54,18 @@ typedef struct {
     size_t count[NN_MAX_HOPS];
 } Diagnostic;
 
-/** @brief Train one variant and record epoch losses and elapsed time. */
-static bool measure_learning(Experiment *experiment,
-        EpochResult epochs[EPOCHS]) {
+/** @brief Train one variant and stream epoch loss and elapsed time. */
+static bool measure_learning(Experiment *experiment) {
     Dataset dataset = {.rng_state = training_seed};
-    double start;
-
-    if (!hal_clock(&start)) {
-        return false;
-    }
+    double seconds = 0.0;
 
     for (size_t epoch = 0; epoch < EPOCHS; epoch++) {
         double loss = 0.0;
+        double start;
+
+        if (!hal_clock(&start)) {
+            return false;
+        }
 
         for (size_t offset = 0; offset < EPOCH_RECORDS; offset += BATCH) {
             double batch_loss;
@@ -104,9 +99,14 @@ static bool measure_learning(Experiment *experiment,
             return false;
         }
 
-        epochs[epoch] = (EpochResult){
-            .loss = loss / (EPOCH_RECORDS / BATCH), .seconds = end - start
-        };
+        seconds += end - start;
+        double mean_loss = loss / (EPOCH_RECORDS / BATCH);
+
+        if (printf("%zu,%zu,%.9f,%.9f\n", epoch + 1,
+                (epoch + 1) * EPOCH_RECORDS, seconds, mean_loss) < 0
+                || fflush(stdout) == EOF) {
+            return false;
+        }
     }
 
     return true;
@@ -396,7 +396,6 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
 /** @brief Run the selected model with evaluation outside training. */
 static int run_experiment(Variant variant, const char *trace_path) {
     Experiment experiment;
-    EpochResult epochs[EPOCHS];
     double peak_memory;
     double inference_time;
     experiment.variant = variant;
@@ -407,9 +406,13 @@ static int run_experiment(Variant variant, const char *trace_path) {
         r_optimizer_init(&experiment.training.recursive, model_seed);
     }
 
-    if (!measure_learning(&experiment, epochs)
+    if (printf("model,%s\n", variant == FORWARD ? "forward" : "recursive") < 0
+            || puts("epoch,samples,training_seconds,loss") == EOF
+            || fflush(stdout) == EOF
+            || !measure_learning(&experiment)
             || !measure_training_memory(&peak_memory)) {
-        fputs("Training or resource measurement failed.\n", stderr);
+        fputs("Training, progress output or resource measurement failed.\n",
+                stderr);
         return EXIT_FAILURE;
     }
 
@@ -420,14 +423,6 @@ static int run_experiment(Variant variant, const char *trace_path) {
             || !measure_inference(&experiment, &inference_time)) {
         fputs("Final evaluation or inference timing failed.\n", stderr);
         return EXIT_FAILURE;
-    }
-
-    printf("model,%s\n", variant == FORWARD ? "forward" : "recursive");
-    puts("epoch,samples,training_seconds,loss");
-
-    for (size_t epoch = 0; epoch < EPOCHS; epoch++) {
-        printf("%zu,%zu,%.9f,%.9f\n", epoch + 1, (epoch + 1) * EPOCH_RECORDS,
-                epochs[epoch].seconds, epochs[epoch].loss);
     }
 
     printf("parameters,%zu\n", measure_parameters(&experiment));
