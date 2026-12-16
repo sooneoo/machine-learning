@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 12 |
+| Revize | 13 |
 | Stav | Implementace a referenční běhy ověřeny na Linuxu x86-64. Závěr k posouzení. |
 
 ## Cíl a rozsah
@@ -247,6 +247,63 @@ Rozpor mezi vývojem ztrát odpovídá přeučení nebo příliš
 sebevědomým chybným predikcím. Minima validační ztráty slouží
 k interpretaci průběhu. Referenční výsledky jsou z poslední epochy.
 
+## Hledání nejmenší šířky
+
+Hloubka $K=4$ a výpočetní rovnice obou sítí zůstaly pevné.
+Pro každou šířku $d\in\{1,\ldots,16\}$ jsme použili stejnou
+trénovací a validační množinu, 1 000 epoch, dávku 16 a Adam
+s rychlostí učení 0,001. Pro každou dvojici šířky a modelu
+jsme zkoušeli seedy vah 42–46. Rozdělení i promíchání vzorků
+byly shodné. Vyhrazený test se při průzkumu nevyhodnocoval.
+
+Cílem bylo dosáhnout alespoň 27 správných predikcí z 30
+na validační množině po 1 000. epoše. Vedle nejmenší šířky,
+která uspěla alespoň jednou, rozlišujeme nejmenší šířku
+s úspěchem ve všech pěti inicializacích. Druhý údaj
+zachycuje citlivost na seed v rámci tohoto protokolu.
+Počet parametrů roste s šířkou $d$ podle
+
+$$
+P_\mathrm{dop}=8d^2+12d+3,\qquad P_\mathrm{rek}=2d^2+9d+3.
+$$
+
+Přehled všech pokusů a příkaz k jejich reprodukci uvádí
+[README](../README.md). Závěr se týká této rodiny sítí,
+konkrétního rozdělení a kritéria. Jiná hloubka, jiné rozdělení
+nebo jiný trénovací postup mohou minimum změnit.
+
+### Výsledky hledání
+
+Celkem proběhlo 160 běhů. V tabulce jsou tři nejmenší šířky.
+Zlomky udávají počet inicializací, které splnily limit po
+1 000 epochách.
+
+| Šířka | Dopředná, parametry | Dopředná, úspěch | Rekurzivní, parametry | Rekurzivní, úspěch |
+|---:|---:|---:|---:|---:|
+| 1 | 23 | 2/5 | 14 | 1/5 |
+| 2 | 59 | 4/5 | 29 | 5/5 |
+| 3 | 111 | 5/5 | 48 | 5/5 |
+
+Při šířce 1 dosáhly oba modely v úspěšných bězích 28 z 30.
+Dopředná síť uspěla se seedy 43 a 44, rekurzivní se seedem 46.
+Šířka 1 je nejmenší kladná šířka této rodiny. Rekurzivní
+varianta při ní potřebuje 56 bajtů parametrů a dopředná
+92 bajtů. Úspora činí 39,1 %.
+
+Při požadavku úspěchu ve všech pěti inicializacích má nejmenší
+dopředná síť šířku 3 a 111 parametrů, rekurzivní šířku 2
+a 29 parametrů. To je 444 a 116 bajtů vah a posunů v FP32,
+tedy úspora 73,9 %. Parametry a pracovní vektory pro jednu
+predikci zaberou 504 a 164 bajtů. Rozdíl v těchto malých
+polích není patrný ve špičce rezidentní paměti celého procesu.
+
+![Úspěšnost jednotlivých šířek a vývoj validační ztráty](graf-e01-iris-sirky.svg)
+
+Menší síť zde může úlohu zvládnout, ale výsledek závisí na
+inicializaci. Průzkum vybíral šířku na jediné validační
+množině. Zobecnění vybraných šířek na nová data nelze odvodit
+z opakování inicializací nad stejným rozdělením.
+
 ## Závěr
 
 Rekurzivní síť dosáhla při tomto rozdělení stejné validační i
@@ -254,6 +311,12 @@ testovací přesnosti a měla o 70,62 % méně parametrů. Její konečná
 křížová entropie byla nižší. Malá testovací sada, jeden seed
 inicializace a jediné měření časů omezují zobecnění těchto výsledků
 na jiná rozdělení a hodnocení výkonu.
+
+Při snižování šířky dosáhly obě varianty validačního cíle i
+s jedinou složkou stavu. Při požadavku úspěchu ve všech pěti
+inicializacích měla nejmenší rekurzivní varianta 29 parametrů
+a nejmenší dopředná 111. Tyto hranice popisují pozorované
+chování při pevném trénovacím rozpočtu a jednom rozdělení dat.
 
 ## Slovník pojmů
 

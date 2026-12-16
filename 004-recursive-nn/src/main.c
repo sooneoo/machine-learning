@@ -24,7 +24,6 @@ enum {
     BENCH_REPEATS = 7,
     TRACE_EXAMPLES_PER_CLASS = 4
 };
-static const uint64_t model_seed = UINT64_C(42);
 static const uint64_t split_seed = UINT64_C(51);
 static const uint64_t shuffle_seed = UINT64_C(0xa6c172e34b592d08);
 
@@ -32,6 +31,8 @@ typedef struct {
     size_t epochs;
     float rate;
     size_t batch;
+    size_t model_seed;
+    bool validation_only;
     const char *path;
 } Configuration;
 
@@ -436,10 +437,10 @@ static bool train(Experiment *experiment, Model *model, double *seconds,
     Training training;
 
     if (experiment->variant == FORWARD) {
-        ff_optimizer_init(&training.forward, model_seed);
+        ff_optimizer_init(&training.forward, experiment->config.model_seed);
         experiment->forward = &training.forward.model;
     } else {
-        r_optimizer_init(&training.recursive, model_seed);
+        r_optimizer_init(&training.recursive, experiment->config.model_seed);
         experiment->recursive = &training.recursive.model;
     }
 
@@ -488,11 +489,13 @@ static int run_experiment(Variant variant, Configuration config,
                     NN_HIDDEN_COUNT, NN_CLASSES, NN_STEPS, config.batch,
                     IRIS_TRAIN_COUNT, IRIS_VALIDATION_COUNT,
                     IRIS_TEST_COUNT) < 0
-            || printf("seeds,model,%" PRIu64 ",split,%" PRIu64
+            || printf("seeds,model,%zu,split,%" PRIu64
                     ",shuffle,%" PRIu64 "\n",
-                    model_seed, split_seed, shuffle_seed) < 0
+                    config.model_seed, split_seed, shuffle_seed) < 0
             || puts("method,tanh,softmax,cross_entropy,adam,0.9,0.999,1e-8")
                     == EOF
+            || puts(config.validation_only ? "evaluation,validation_only"
+                    : "evaluation,validation_and_test") == EOF
             || puts("epoch,samples,training_seconds,loss,validation_loss,"
                     "validation_accuracy") == EOF
             || fflush(stdout) == EOF
@@ -505,8 +508,13 @@ static int run_experiment(Variant variant, Configuration config,
     Evaluation train = measure_training_loss(&experiment);
     Evaluation validation = measure_validation_loss(&experiment);
 
-    Evaluation test = evaluate(&experiment, dataset.records + IRIS_TRAIN_COUNT
-            + IRIS_VALIDATION_COUNT, IRIS_TEST_COUNT);
+    Evaluation test = {0};
+
+    if (!config.validation_only) {
+        const Dataset_Record *held_out = dataset.records + IRIS_TRAIN_COUNT
+                + IRIS_VALIDATION_COUNT;
+        test = evaluate(&experiment, held_out, IRIS_TEST_COUNT);
+    }
 
     if (!isfinite(train.loss) || !isfinite(validation.loss)
             || !isfinite(test.loss)
@@ -546,7 +554,11 @@ static int run_experiment(Variant variant, Configuration config,
             NN_CLASSES, NN_CLASSES - 1);
     printf("training_seconds,%.9f\ntraining_samples_per_second,%.6f\n",
             training_seconds, (double)samples / training_seconds);
-    printf("test_loss,%.9f\ntest_accuracy,%.9f\n", test.loss, test.accuracy);
+    if (!config.validation_only) {
+        printf("test_loss,%.9f\ntest_accuracy,%.9f\n", test.loss,
+                test.accuracy);
+    }
+
     printf("training_peak_mib,%.6f\n", peak_memory);
     printf("training_loss,%.9f\ntraining_accuracy,%.9f\n",
             train.loss, train.accuracy);
@@ -608,7 +620,7 @@ static bool parse_size(const char *text, size_t limit, size_t *value) {
 
 int main(int argc, char **argv) {
     Configuration config = {.epochs = EPOCHS, .rate = 0.001f,
-        .batch = BATCH, .path = IRIS_DEFAULT_PATH};
+        .batch = BATCH, .model_seed = 42, .path = IRIS_DEFAULT_PATH};
     const char *trace_path = NULL;
     Variant variant;
 
@@ -624,13 +636,19 @@ int main(int argc, char **argv) {
         goto usage;
     }
 
-    for (int i = 2; i < argc; i += 2) {
-        if (i + 1 >= argc) {
+    for (int i = 2; i < argc;) {
+        const char *option = argv[i++];
+
+        if (strcmp(option, "--validation-only") == 0) {
+            config.validation_only = true;
+            continue;
+        }
+
+        if (i >= argc) {
             goto usage;
         }
 
-        const char *option = argv[i];
-        const char *value = argv[i + 1];
+        const char *value = argv[i++];
 
         if (strcmp(option, "--trace") == 0) {
             trace_path = value;
@@ -653,6 +671,10 @@ int main(int argc, char **argv) {
                     || config.batch == 0) {
                 goto usage;
             }
+        } else if (strcmp(option, "--seed") == 0) {
+            if (!parse_size(value, SIZE_MAX, &config.model_seed)) {
+                goto usage;
+            }
         } else if (strcmp(option, "--data") == 0) {
             config.path = value;
         } else {
@@ -665,6 +687,7 @@ int main(int argc, char **argv) {
 
 usage:
     fprintf(stderr, "Usage: %s --forward|--recursive [--epochs N] [--lr RATE] "
-            "[--batch N] [--data PATH] [--trace PATH]\n", argv[0]);
+            "[--batch N] [--seed N] [--validation-only] [--data PATH] "
+            "[--trace PATH]\n", argv[0]);
     return EXIT_FAILURE;
 }

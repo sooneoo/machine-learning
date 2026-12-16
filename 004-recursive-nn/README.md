@@ -31,3 +31,9 @@ se samostatným `CACHE` uvnitř `.cache/linux_x86_64/`.
 
 Standardní výstup obsahuje konfiguraci, průběžné ztráty, měření a
 výsledky v CSV. Cíle Make ukládají mezistavy do `.cache/linux_x86_64/`.
+
+Úplný průzkum šířek 16 až 1 při hloubce 4, po pěti inicializacích
+obou sítí, spustíte příkazem `bash scripts/sweep-iris-widths.sh`.
+Souhrn `runs.csv` i jednotlivé průběhy jsou v
+`.cache/linux_x86_64/iris-widths/`. Samostatný běh umožňuje nastavit
+`--seed N` a vynechat hodnocení na testu pomocí `--validation-only`.
