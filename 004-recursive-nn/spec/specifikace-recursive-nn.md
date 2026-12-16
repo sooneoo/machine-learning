@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 15 |
-| Stav | Implementace a referenční běhy ověřeny na Linuxu x86-64. Závěr k posouzení. |
+| Revize | 16 |
+| Stav | Experiment uzavřen. Závěr schválen vlastníkem repozitáře. |
 
 ## Cíl a rozsah
 
@@ -410,6 +410,13 @@ Souhrn a jednotlivé epochové záznamy vznikají v
 uvádí [README](../README.md).
 
 ## Závěr
+
+Opakovaný průchod stejnou hustou vrstvou se v tomto experimentu
+ukázal jako prakticky funkční. Na klasifikaci Iris se rekurzivní
+přístup neověřil jako obecně lepší řešení. Sdílení vah snížilo
+počet parametrů při srovnatelné přesnosti. Zvyšování hloubky
+další úbytek parametrů spolehlivě nekompenzovalo a prodloužilo
+inferenční čas.
 
 Rekurzivní síť dosáhla při tomto rozdělení stejné validační i
 testovací přesnosti a měla o 70,62 % méně parametrů. Její konečná
