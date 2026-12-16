@@ -3,7 +3,7 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 8 |
+| Revize | 9 |
 | Stav | Implementováno a ověřeno na Linuxu x86-64, závěr k posouzení |
 | Datum | 2026-12-16 |
 
@@ -319,8 +319,10 @@ Počáteční uzel a každý následník mají rovnoměrné rozdělení mezi
 16 uzlů a počet přechodů rovnoměrné rozdělení mezi jeden až
 čtyři. Graf může obsahovat cykly i hrany uzlu do sebe. Trénování
 používá seed `0xa6c172e34b592d08` a validace `0xcd59b7248a10f63e`.
-Při přehrání obou konkrétních posloupností nezávislá kontrola
-potvrdila 40 960 unikátních trénovacích a 4 096 unikátních
+Obě varianty používají pro trénování stejný začátek trénovací
+posloupnosti. Delší běh na ni navazuje dalšími záznamy ze stejného
+generátoru. Validační posloupnost zůstává stejná. Kontrola přehráním
+potvrdila 409 600 unikátních trénovacích grafů a 4 096 unikátních
 validačních grafů bez průniku.
 
 ### Numerický výpočet výstupu a ztráty
@@ -452,16 +454,16 @@ Spouštěč v `src/main.c` má samostatnou měřicí funkci pro každý
 ze šesti ukazatelů. Měřicí funkce volají rozhraní příslušné sítě
 a optimalizátoru.
 
-## Podmínky prvního trénování
+## Podmínky trénování
 
-| Nastavení | Hodnota pro obě varianty |
+| Nastavení | Aktuální běh obou variant |
 |---|---|
 | Algoritmus aktualizace | Adam |
-| Rychlost učení $\alpha$ | $0{,}1$ |
-| Počet epoch | 10 |
+| Rychlost učení $\alpha$ | $0{,}001$ |
+| Počet epoch | 100 |
 | Záznamů na epochu | 4 096 |
 | Záznamů v dávce | 64 |
-| Aktualizací za běh | 640 |
+| Aktualizací za běh | 6 400 |
 | Validační záznamy | 4 096 |
 | Počet vnitřních kroků na jeden vstup | 4 |
 
@@ -475,7 +477,10 @@ Počáteční kodér, dekodér a první vnitřní matice jsou mezi běhy
 shodné. Zbývající dopředné matice mají vlastní náhodné tahy.
 
 Vzorky vznikají průběžně. Optimalizátor zpracuje dávku s jediným
-záznamem v paměti a s průběžným součtem gradientů.
+záznamem v paměti a s průběžným součtem gradientů. Původní běh
+použil $\alpha=0{,}1$ a deset epoch. Kontrolní běhy se stejnou
+inicializací a stejnými deseti epochami ověřily vliv nižší rychlosti
+učení.
 
 ## Metodika srovnání
 
@@ -489,7 +494,7 @@ stroji se stejnou konfigurací sestavení a numerickou přesností.
 | Rychlost učení | Pro každou epochu zaznamenat průměr ztrát vzorků v okamžiku jejich zpracování, kumulativní počet záznamů a uplynulý čas trénování v sekundách. Čas zahrnuje generování záznamů, dopředný a zpětný výpočet a aktualizace Adamu. Výpis a závěrečné vyhodnocení proběhnou mimo měřený úsek. |
 | Špičková paměť při trénování | Zaznamenat maximum rezidentní paměti procesu v samostatném běhu varianty od inicializace do konce trénování. Uvést hodnotu v MiB ($1\,\mathrm{MiB}=2^{20}\,\mathrm{B}$). Hodnota zahrnuje síť, gradienty, stav Adamu, pracovní data i režii procesu. |
 | Počet parametrů | Sečíst všechny trénovatelné váhy a případné aditivní posuny. Parametry sdílené vrstvy počítat jednou. Pole gradientů a momentů Adamu patří do spotřeby paměti. |
-| Konečná trénovací ztráta | Po desáté epoše přehrát stejnou posloupnost trénovacích záznamů a spočítat průměrnou křížovou entropii s konečnými vahami, bez aktualizací. |
+| Konečná trénovací ztráta | Po poslední epoše přehrát stejnou posloupnost trénovacích záznamů a spočítat průměrnou křížovou entropii s konečnými vahami, bez aktualizací. |
 | Konečná validační ztráta | Se stejnými konečnými vahami spočítat průměrnou křížovou entropii na předem určených validačních záznamech, bez aktualizací. |
 | Rychlost inference | Pro oba natrénované modely použít stejné předem zakódované vstupy a měřit dopředný průchod po jednom záznamu, včetně softmaxu. Po zahřátí zopakovat měření celé sady a uvést medián průměrných dob na záznam v mikrosekundách. Generování vstupů a výpis proběhnou mimo měřený úsek. |
 
@@ -508,8 +513,10 @@ všech záznamů do paměti.
 získává linuxový HAL z hodnoty `VmHWM` v `/proc/self/status`
 bezprostředně po trénování. Měření využilo Linux x86-64, Intel
 Core i7-3537U, GCC 16.2.1 s `-O2` a přidělení k logickému CPU 0
-pomocí `taskset`. Každá varianta se změřila pětkrát od stejné
-inicializace, s pořadím variant střídaným mezi dvojicemi.
+pomocí `taskset`. V původním desetiepochovém experimentu se každá
+varianta změřila pětkrát od stejné inicializace, s pořadím variant
+střídaným mezi dvojicemi. Pro ověření nového nastavení proběhlo jedno
+měření každé varianty.
 Při měření inference se použilo 128 předem zakódovaných vstupů,
 24 průchodů sadou na opakování, jedno zahřátí a sedm měřených
 opakování. Čas zahrnuje i kontrolní součet vybraných výstupů.
@@ -598,6 +605,8 @@ posloupnost hran podle uloženého grafu. Běžné příkazy uvádí
 
 ## Naměřené výsledky
 
+### Původní nastavení s rychlostí učení 0,1
+
 | Ukazatel | Dopředná síť | Rekurzivní síť |
 |---|---:|---:|
 | Čas trénování v sekundách, medián a rozsah | 2,21 [2,14–7,96] | 2,62 [2,39–9,00] |
@@ -627,7 +636,7 @@ Mediány času vyšly nižší u dopředné varianty. Rozsahy běhů se
 překrývaly a obě varianty výrazně zpomalily ve čtvrtém měření.
 Z těchto časů nelze odvodit stabilní výkonnostní výhodu.
 
-### Pozorování mezistavů
+#### Pozorování mezistavů při rychlosti učení 0,1
 
 ![Ztráta dekodéru a podíl saturovaných aktivací po jednotlivých krocích](graf-pointer-chasing-inference.svg)
 
@@ -636,19 +645,48 @@ dekodérem mezi kroky klesala i rostla. V posledním stavu měly
 všechny zaznamenané složky na validační množině absolutní
 hodnotu alespoň 0,99. Derivace `tanh` je v takové oblasti nejvýše
 $1-0{,}99^2=0{,}0199$. To dokládá silnou saturaci aktivací při
-vyhodnocení. Vliv rychlosti učení na vznik saturace by vyžadoval
-kontrolované srovnání. Mezistavy neposkytly důkaz postupného
+vyhodnocení. Mezistavy neposkytly důkaz postupného
 zpřesňování odhadu nebo sledování jednotlivých hran. Použitý
 dekodér byl trénován pouze na posledním stavu.
 
+### Kontrola rychlosti učení při deseti epochách
+
+Při $\alpha=0{,}001$ a stejné inicializaci klesla validační
+ztráta na 2,4025 u dopředné a 2,4040 u rekurzivní sítě.
+Validační přesnost obou sítí dosáhla přibližně 22,5 % a podíl
+silně saturovaných složek v posledním stavu klesl na nulu.
+Při původní rychlosti 0,1 bylo už po osmi aktualizacích v posledním
+stavu saturováno přibližně 98 % složek dopředné sítě a 87 %
+složek rekurzivní sítě. Současně výrazně zeslábl gradient kodéru.
+Nižší rychlost učení tak přímo pomohla při stejném rozpočtu vzorků.
+
+### Aktuální nastavení s rychlostí učení 0,001 a 100 epochami
+
+| Ukazatel | Dopředná síť | Rekurzivní síť |
+|---|---:|---:|
+| Čas trénování v sekundách | 19,56 | 18,65 |
+| Špička rezidentní paměti v MiB | 2,75 | 2,61 |
+| Konečná trénovací ztráta | 2,2831 | 2,3022 |
+| Konečná validační ztráta | 2,2909 | 2,3140 |
+| Validační přesnost | 21,73 % | 22,66 % |
+| Inference v µs na vzorek, medián opakování | 34,07 | 31,66 |
+
+![Trénovací ztráta během 100 epoch podle množství dat a uplynulého času](graf-pointer-chasing-trenovani-100.svg)
+
+Po první desítce epoch klesala ztráta obou sítí pomaleji. Proti
+kontrole po deseti epochách se konečná validační ztráta snížila
+o 0,112 u dopředné sítě a o 0,090 u rekurzivní. Podíl složek
+posledního stavu s $|h|\geq0{,}99$ byl 0,65 % a 0,03 %.
+Nižší křížová entropie se projevila jen malou změnou přesnosti.
+Časy obou variant pocházejí z jednoho běhu a rozdíl je orientační.
+
 ## Závěr
 
-Při Adamu s rychlostí učení 0,1 oba modely po deseti epochách
-na validačních grafech předpovídaly jediný uzel. Výsledek
-umožňuje porovnat počty parametrů a paměťové nároky, otázka
-reprezentační schopnosti zůstává otevřená. K jejímu posouzení
-je třeba ověřit, za jakých trénovacích podmínek se modely
-naučí úlohu řešit, a zopakovat srovnání s více inicializacemi.
+Nižší rychlost učení omezila saturaci a obě sítě se dostaly pod
+ztrátu rovnoměrné predikce. Prodloužení trénování ze 10 na 100 epoch
+dále snížilo validační ztrátu. Přesnost zůstala u obou variant
+přibližně na 22 %. Tento výsledek pro jednu inicializaci ponechává
+otázku reprezentační schopnosti otevřenou.
 
 ## Slovník pojmů
 

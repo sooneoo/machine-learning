@@ -16,3 +16,5 @@ make PLATFORM=linux_x86_64 recursive
 standardní výstup a zapisují mezistavy vybraných validačních záznamů do
 `.cache/linux_x86_64/forward-trace.csv` a
 `.cache/linux_x86_64/recursive-trace.csv`.
+
+Výchozí běh trénuje 100 epoch Adamem s rychlostí učení 0,001.

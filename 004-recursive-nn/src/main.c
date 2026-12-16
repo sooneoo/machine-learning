@@ -14,7 +14,7 @@
 #include "recursive/r_optimizer.h"
 
 enum {
-    EPOCHS = 10,
+    EPOCHS = 100,
     EPOCH_RECORDS = 4096,
     BATCH = 64,
     VALIDATION_RECORDS = 4096,
@@ -26,7 +26,7 @@ enum {
 static const uint64_t model_seed = UINT64_C(42);
 static const uint64_t training_seed = UINT64_C(0xa6c172e34b592d08);
 static const uint64_t validation_seed = UINT64_C(0xcd59b7248a10f63e);
-static const float learning_rate = 0.1f;
+static const float learning_rate = 0.001f;
 
 _Static_assert(EPOCH_RECORDS % BATCH == 0, "Epoch must end at batch boundary");
 _Static_assert(BENCH_REPEATS % 2 == 1, "Use an odd number of timing repeats");
