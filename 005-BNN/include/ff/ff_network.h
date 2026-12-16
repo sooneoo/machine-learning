@@ -10,9 +10,11 @@
 typedef struct {
     float encoder_weights[NN_HIDDEN_COUNT * NN_INPUT_COUNT];
     float encoder_bias[NN_HIDDEN_COUNT];
+#if NN_DEPTH > 0
     float hidden_weights[NN_STEPS][NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
     float input_weights[NN_STEPS][NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
     float hidden_bias[NN_STEPS][NN_HIDDEN_COUNT];
+#endif
     float decoder_weights[NN_CLASSES * NN_HIDDEN_COUNT];
     float decoder_bias[NN_CLASSES];
 } FF_Network;
@@ -46,6 +48,11 @@ void ff_network_forward(const FF_Network *self,
  */
 void ff_network_trace(const FF_Network *self,
         const float input[NN_INPUT_COUNT], NN_Trace *trace);
+
+/** @brief Capture the same trace together with optional preactivations. */
+void ff_network_observe(const FF_Network *self,
+        const float input[NN_INPUT_COUNT], NN_Trace *trace,
+        float affine[NN_ACTIVATIONS]);
 
 /** @brief Apply the trained output decoder to a supplied state.
  *  @param self Initialized network.

@@ -14,11 +14,12 @@
 #define NN_WIDTH 16
 #endif
 
-enum { NN_HIDDEN_COUNT = NN_WIDTH, NN_STEPS = NN_DEPTH };
+enum { NN_HIDDEN_COUNT = NN_WIDTH, NN_STEPS = NN_DEPTH,
+    NN_ACTIVATIONS = (NN_DEPTH + 1) * NN_WIDTH };
 
 /** @brief All states for one training or diagnostic forward pass. */
 typedef struct {
-    float state[NN_STEPS + 1][NN_HIDDEN_COUNT]; /**< Encoder and inner states. */
+    float state[NN_STEPS + 1][NN_HIDDEN_COUNT]; /**< Encoder and states. */
     float logits[NN_CLASSES]; /**< Final decoder scores. */
 } NN_Trace;
 

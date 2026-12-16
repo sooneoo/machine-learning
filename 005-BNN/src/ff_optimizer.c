@@ -8,12 +8,14 @@
 #include "nn/detail/dense.h"
 
 
-/** @brief Accumulate one sample before the dataset reuses its record buffer. */
+/** @brief Accumulate one sample from a borrowed data record. */
 static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
     NN_Trace trace;
     float decoder_delta[NN_CLASSES];
     float delta[2][NN_HIDDEN_COUNT];
+#if NN_DEPTH > 0
     float encoder_delta[NN_HIDDEN_COUNT] = {0};
+#endif
     const FF_Network *model = &self->model;
     FF_Network *sum = &self->gradient;
     ff_network_trace(model, record->X, &trace);
@@ -23,6 +25,7 @@ static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
             trace.state[NN_STEPS], decoder_delta, sum->decoder_weights,
             sum->decoder_bias, delta[NN_STEPS % 2]);
 
+#if NN_DEPTH > 0
     for (size_t step = NN_STEPS; step > 0; step--) {
         float *current = delta[step % 2];
         float *previous = delta[(step - 1) % 2];
@@ -39,6 +42,7 @@ static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
     for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
         delta[0][i] += encoder_delta[i];
     }
+#endif
 
     nn_tanh_backward(trace.state[0], delta[0]);
     nn_encoder_gradient(record->X, delta[0], sum->encoder_weights,
@@ -95,6 +99,7 @@ void ff_optimizer_update(FF_Optimizer *self, float rate) {
             sum->encoder_weights, step);
     nn_adam_update(NN_HIDDEN_COUNT, model->encoder_bias, first->encoder_bias,
             second->encoder_bias, sum->encoder_bias, step);
+#if NN_DEPTH > 0
     for (size_t i = 0; i < NN_STEPS; i++) {
         nn_adam_update(NN_HIDDEN_COUNT * NN_HIDDEN_COUNT,
                 model->hidden_weights[i], first->hidden_weights[i],
@@ -106,6 +111,7 @@ void ff_optimizer_update(FF_Optimizer *self, float rate) {
                 first->hidden_bias[i], second->hidden_bias[i],
                 sum->hidden_bias[i], step);
     }
+#endif
 
     nn_adam_update(NN_CLASSES * NN_HIDDEN_COUNT, model->decoder_weights,
             first->decoder_weights, second->decoder_weights,

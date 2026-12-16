@@ -50,8 +50,8 @@ static inline void nn_hidden(size_t inputs, const float *weights,
 }
 
 
-/** @brief Apply W to the current state and U to the fixed encoder state. */
-static inline void nn_conditioned(const float *w, const float *u,
+/** @brief Apply the conditioned affine transform before any activation. */
+static inline void nn_conditioned_affine(const float *w, const float *u,
         const float *bias, const float *state, const float *encoded,
         float *output) {
     nn_affine(NN_HIDDEN_COUNT, NN_HIDDEN_COUNT, w, bias, state, output);
@@ -63,7 +63,19 @@ static inline void nn_conditioned(const float *w, const float *u,
             sum += u[j * NN_HIDDEN_COUNT + i] * encoded[i];
         }
 
-        output[j] = tanhf(sum);
+        output[j] = sum;
+    }
+}
+
+
+/** @brief Apply the conditioned affine transform and elementwise tanh. */
+static inline void nn_conditioned(const float *w, const float *u,
+        const float *bias, const float *state, const float *encoded,
+        float *output) {
+    nn_conditioned_affine(w, u, bias, state, encoded, output);
+
+    for (size_t j = 0; j < NN_HIDDEN_COUNT; j++) {
+        output[j] = tanhf(output[j]);
     }
 }
 

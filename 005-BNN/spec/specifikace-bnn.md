@@ -3,9 +3,9 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `005-BNN` |
-| Revize | 2 |
+| Revize | 3 |
 | Datum | 2026-12-16 |
-| Stav | Návrh k posouzení před zahájením implementace |
+| Stav | Implementace a měření ověřeny, závěr k posouzení |
 | Výchozí stav reference E01 | `22f20d9` |
 
 ## Cíl a rozsah
@@ -182,7 +182,7 @@ režim pro test ekvivalence, hlavní průzkum je trénuje.
 | Modul | Odpovědnost a hranice |
 |---|---|
 | `Dataset` | Převzaté načítání, rozdělení, normalizace a pořadí Iris. Vlastní vzorky a zpřístupňuje je trénovacím smyčkám. |
-| `FF_Network`, `FF_Optimizer` | Referenční výpočet a Adam z E01. Případná úprava v E02 smí řešit nulovou hloubku nebo přístup k diagnostice při zachování matematického chování. |
+| `FF_Network`, `FF_Optimizer` | Referenční výpočet a Adam z E01. Kopie v E02 podporuje nulovou hloubku a volitelný záznam preaktivací. Vnitřní afinní krok sdílí funkci s BNN. |
 | `B_Network` | Samostatný dopředný výpočet s vlastním modelem, maticemi a koeficienty. |
 | `B_Optimizer` | Vlastní model, gradienty a momenty. Explicitní zpětný výpočet a aktualizace všech parametrů. |
 | HAL | Převzatý monotónní čas a čtení špičky procesu na `linux_x86_64`. |
@@ -204,39 +204,39 @@ Jeden spustitelný program bude vybírat variantu přepínačem v
 `main()`. Předpoklady výpočetních funkcí jsou platný inicializovaný
 model, platné vstupní a pracovní buffery a konečné hodnoty.
 Horké smyčky pracují s FP32 a pevnými maticemi po řádcích. Součty
-statistik mohou zůstat v FP64 jako v E01. Návrh zachovává
+statistik mohou zůstat v FP64 jako v E01. Implementace zachovává
 vnořené vlastnictví modelu ve svém optimalizátoru.
 
 E01 počítá všechny husté vrstvy ve FP32. Používá samostatné pole
 stavu kodéru, dva střídavé pracovní stavy pro inferenci a ukládá
 aktivace a logity pro zpětný průchod. Pro BNN je třeba uložit ještě
 $q$, protože obecně nelze rekonstruovat $q$ z $h$. Běžná inference
-nemusí uchovávat trénovací stopu. Preaktivace půjdou do diagnostiky
+nemusí uchovávat trénovací stopu. Preaktivace se ukládají do diagnostiky
 pouze v režimu záznamu. Referenční export E01 obsahuje stavy po
-aktivaci a logity. Pro požadované preaktivace je nutné rozšířit
-záznam v kopii E02, se zkouškou shody nezaznamenávajícího průchodu.
+aktivaci a logity. Kopie E02 zachycuje také preaktivace.
 
 `FF_Network` z E01 používá pole délky `NN_STEPS`, takže sestavení
-s nulovou hloubkou není platná varianta ISO C. Návrh pro E02
-podmíněně vynechá vnitřní pole a související smyčky při $K=0$.
+s nulovou hloubkou není platná varianta ISO C. Implementace E02
+podmíněně vynechává vnitřní pole a související smyčky při $K=0$.
 Tím se v modelu ani v jeho odhadu paměti nevytvoří zástupná
-vrstva. Stávající kód pro $K>0$ se zachová.
+vrstva. Chování pro $K>0$ bylo porovnáno s E01.
 
 ### Volba výpočtu kubiky v FP32
 
 | Přístup | Kvalita a náklady | Použití |
 |---|---|---|
-| Přímá Bernsteinova báze | Použije $t,u,t^2,u^2$ a čtyři bázové funkce. Stejné členy se dají využít pro analytické gradienty. Chybu zaokrouhlení změříme v T01 a T03. | Návrh pro výchozí skalární implementaci. Bázové funkce lze dopočíst ze stopy, bez ukládání čtyř dalších hodnot na neuron. |
+| Přímá Bernsteinova báze | Použije $t,u,t^2,u^2$ a čtyři bázové funkce. Stejné členy se dají využít pro analytické gradienty. Chybu zaokrouhlení změříme v T01 a T03. | Použitá skalární implementace. Bázové funkce lze dopočíst ze stopy, bez ukládání čtyř dalších hodnot na neuron. |
 | De Casteljau | Vyhodnotí křivku ve třech úrovních lineární interpolace. Má více závislých mezivýsledků. Přínos v přesnosti nebo rychlosti by vyžadoval měření na stejných datech. | Alternativa k výchozímu výpočtu. |
 | Hornerovo schéma | Může zkrátit vyhodnocení po převodu na mocninnou bázi. Převod se musí obnovit po aktualizaci a při odečítání koeficientů může měnit zaokrouhlení. | Možné pozdější měření proti přímé bázi. |
 
-První návrh využívá přímou bázi s přepočtem v gradientu.
-Analytické účty operací budou odpovídat hotovému výrazu v C.
-Například přímočarý výpočet s opakovaným použitím $t^2,u^2$
-použije po jednom `tanhf` 13 násobení a 5 sčítání či odčítání
-na sestavení $t,u$, báze a výsledku. Počet se aktualizuje při
-jakékoli změně výpočetního postupu. FMA v sestaveném programu
-se hodnotí odděleně od analytického účtu.
+Implementace používá přímou bázi a při zpětném průchodu ji
+dopočítává z uloženého $q$. Dopředný výpočet zahrnuje po jednom
+`tanhf` 13 násobení a 5 sčítání či odčítání
+na sestavení $t,u$, báze a výsledku. Zpětný výpočet aktivace
+BNN včetně akumulace příspěvku koeficientů používá 26 násobení
+a 14 sčítání či odčítání na neuron oproti 2 a 1 pro FF.
+Účty popisují výrazy v C. Čas zahrnuje i knihovní funkce
+a Adamovy aktualizace.
 
 ## Konfigurace a párování
 
@@ -250,23 +250,22 @@ předčasného ukončení.
 | Scénář | Konfigurace a výběr |
 |---|---|
 | E02-A | $K=4$ a $d\in\{1,2,3,4,6,8,12,16\}$ pro oba modely. |
-| E02-B | Páry podle nejmenšího absolutního rozdílu skutečných parametrů. Návrh je pro každou konfiguraci BNN z A nebo C vybrat kandidáta FF ze stejné sjednocené množiny. Při shodě rozhodne stejná hloubka, potom menší počet parametrů a nakonec menší $K$ a $d$. Uvede se absolutní i relativní rozdíl. Párování nepoužívá dosaženou přesnost. |
+| E02-B | Páry podle nejmenšího absolutního rozdílu skutečných parametrů. Pro každou konfiguraci BNN se z A nebo C vybírá kandidát FF ze stejné sjednocené množiny. Při shodě rozhodne stejná hloubka, potom menší počet parametrů a nakonec menší $K$ a $d$. Uvede se absolutní i relativní rozdíl. Párování nepoužívá dosaženou přesnost. |
 | E02-C | $K\in\{0,1,2,4\}$ a $d\in\{1,2,3,4\}$ pro oba modely. |
 | E02-D | Pro každou síť samostatně vybrat nejmenší testovaný model, jehož průměrná validační přesnost dosáhne 80, 85, 90 nebo 93 %. Pro každý práh uvést počet úspěšných seedů a případné nedosažení. |
 
 Sjednocení A a C dává 20 topologií na architekturu a 200
 hlavních trénovacích běhů před případnými opakováními. B a D
-použijí tyto výsledky. Výchozí návrh pořadí v D je počet
+použijí tyto výsledky. Pořadí v D určuje počet
 parametrů, vyšší průměrná validační přesnost a nakonec menší
 hloubka a šířka. Kritéria po poslední epoše a podle nejlepšího
-checkpointu se vyhodnotí odděleně. Pro nejlepší checkpoint D
-navrhujeme vybrat na každém seedu váhy s nejnižší validační
-ztrátou a porovnat jejich přesnost. Maximum validační přesnosti
+checkpointu jsou uvedena odděleně. Nejlepší checkpoint v D
+znamená váhy s nejnižší validační ztrátou pro daný seed. Maximum validační přesnosti
 a minimum validační ztráty zaznamenáme samostatně. Při shodě
 se zaznamená první epocha dané hodnoty.
 
 Konfigurace s neplatným během zůstane ve výstupu včetně důvodu.
-Návrh pro minima D požaduje všech pět platných běhů. Statistiky
+Výběr minim D požaduje všech pět platných běhů. Statistiky
 platných numerických hodnot uvádějí počet hodnot a vedle něj
 počet selhání, aby platné výsledky nenahrazovaly neúspěšné.
 Výběr konfigurací i checkpointů skončí před prvním použitím
@@ -288,11 +287,12 @@ Přebíráme metodiku E01 s 128 předem zakódovanými vstupy,
 24 průchody sadou na sérii, jedním zahřátím a sedmi měřenými
 sériemi. Propustnost se odvozuje z mediánu. Trénovací objekt
 zaniká před měřením inference, kde zůstává jen výsledný model.
-Platformu, překladač, sestavovací volby a podmínky měření
-uvedeme s časovými výsledky. Časy trénování zahrnou dopředný
+Časové výsledky níže platí pro Intel Core i7-3537U, Linux
+x86-64, GCC 16.2.1 a optimalizaci `-O2`. V rámci každé
+topologie a seedu běžely oba modely postupně a pořadí se střídalo. Časy trénování zahrnou dopředný
 výpočet, všechny gradienty BNN a Adamovo zpracování koeficientů.
 
-Diagnostika dopředného průchodu použije stejné reprezentativní
+Diagnostika dopředného průchodu používá stejné reprezentativní
 validační řádky v obou sítích. Uloží vstup, očekávanou třídu,
 preaktivace, aktivace, mezistavy, logity, softmax, predikci a
 ztrátu. BNN přidá $t$ a $\mathbf c$. Mezistavy lze dekódovat
@@ -303,13 +303,14 @@ Pro každý Bézierův neuron se před trénováním, po něm a
 v nastavitelných intervalech zaznamená vrstva, index, epocha,
 $\mathbf c$, gradienty koeficientů, rozsahy preaktivace a
 aktivace, průměr absolutního gradientu a saturace transformace
-tanh. Návrh je diagnostiku při daném checkpointu provést nad
-trénovací množinou s pevnými vahami a zaznamenat průměrné
+tanh. Diagnostika běží samostatným reprodukovatelným přehráním
+a na trénovacích datech s pevnými vahami počítá průměrné
 gradienty koeficientů i průměrnou absolutní hodnotu příchozího
-gradientu $g$. Pro saturaci se počítá podíl $|q|\geq0{,}99$.
+gradientu $g$. Výchozí interval je 100 epoch. Pro saturaci se počítá podíl $|q|\geq0{,}99$.
 Diagnostika neaktualizuje model. Vzorkovaná aktivace obsahuje
 $z$, $t(z)$, $B(t(z))$ a $\frac{\partial h}{\partial z}$ na společné
-mřížce od −5 do 5 a pozorovaný rozsah preaktivací. Tvar křivky
+mřížce od −5 do 5 s krokem 0,25 a pozorovaný rozsah preaktivací.
+Mřížka se exportuje při inicializaci a po poslední epoše. Tvar křivky
 sám neprokazuje funkční specializaci neuronu.
 
 ### Výstupní soubory
@@ -321,12 +322,14 @@ sám neprokazuje funkční specializaci neuronu.
 | `training-trace.csv` | Epochy, počty vzorků, trénovací a validační ztráta a přesnost, kumulativní čistý čas. |
 | `forward-trace.csv`, `bezier-trace.csv` | Diagnostické průchody odpovídajících vzorků. |
 | `bezier-coefficients.csv`, `bezier-activations.csv` | Hodnoty a gradienty koeficientů a vzorkované aktivační funkce. |
-| `parameter-efficiency.csv` | Páry rozpočtů včetně rozdílů a minima pro stanovené prahy. |
+| `parameter-efficiency.csv` | Páry rozpočtů včetně rozdílů v počtu parametrů. |
+| `minimum-configurations.csv` | Minima pro stanovené prahy a počty seedů. |
+| `selected-test.csv` | Výsledky sjednoceného výběru konfigurací pro oddělený test. |
 
-Každý záznam ponese identifikátor architektury, konfigurace a
-seedu. Zápis checkpointu doplní epochu. Výstupy patří do
-ignorované `.cache/`. Naměřené trajektorie budou ve statických
-grafech pod `spec/`.
+Záznamy jednotlivých běhů obsahují architekturu, konfiguraci a seed.
+Výstupy jsou v `.cache/linux_x86_64/e02/` pod kořenem projektu.
+Souhrny agregují seedy, párování používá výhradně skutečné počty
+parametrů a úspěšnost minim se odvozuje z validace.
 
 ## Přijímací ověření
 
@@ -343,27 +346,129 @@ grafech pod `spec/`.
 | T09 | Stejná konfigurace a seed reprodukují numerické výstupy; časy jsou vyňaty. |
 | T10 | Data, normalizace, rozdělení a pořadí vzorků odpovídají E01. |
 
-Numerická reference v T03 má použít FP64 a centrální diferenci.
-Výchozí návrh je krok $10^{-4}$ s kombinovanou absolutní a
-relativní tolerancí, jejíž konkrétní hodnoty a skutečné odchylky
-se uvedou při ověření. U T05 se očekává blízkost po krátkém běhu
-s tolerancí FP32. Shodu na úrovni bitů matematická ekvivalence
-sama nezaručuje.
+## Výsledky ověření
 
-## Výsledky
+Jednotkové testy prošly pro všech 20 topologií. T03 použil
+FP64 s nezávislým de Casteljauovým vyhodnocením, centrální
+diferenci s krokem $10^{-4}$ a toleranci
+$2cdot10^{-6}+2cdot10^{-4}|g_{mathrm{ref}}|$.
+Maximální odchylka pro $K=4,d=16$ byla $1{,}95cdot10^{-7}$
+a pro $K=0,d=1$ byla $3{,}07cdot10^{-7}$. Kontrola zahrnovala
+všechny parametry a čtyři reálné vstupy. Zmrazení koeficientů
+uchovalo shodu při kontrolním trénování. Po uvolnění koeficientů
+Adam ověřeně aktualizoval jejich hodnoty i při neúplné dávce.
 
-Před přípravou E02 byly ověřeny bajtové kopie Iris a tří
-referenčních modulů. T01–T10, experimenty A–D a grafy měření
-budou provedeny po schválení implementace. V této revizi nejsou
-naměřené výsledky Bézierovy sítě.
+T09 potvrdil shodu zaznamenaných průběhů a metrik kvality mezi
+100 primárními běhy BNN a jejich diagnostickým přehráním.
+U všech 35 vybraných testovacích přehrání souhlasily závěrečné
+a checkpointové validační a trénovací metriky. Pro T10 se
+bajtově shodovala data a zdroj modulu Dataset s E01. Všech
+40 referenčních běhů E02-A reprodukovalo v přesnosti CSV
+každou epochovou ztrátu a validační přesnost E01.
+Výchozí sestavení prošlo také ASan a UBSan s vypnutou detekcí
+úniků v místním prostředí.
+
+## Naměřené výsledky
+
+Všech 200 hlavních běhů doběhlo bez numerického selhání.
+Oba modely byly vyhodnoceny po 1 000 epochách a samostatně
+z checkpointu s nejnižší validační ztrátou. Souhrny uvádějí
+výběrovou směrodatnou odchylku a skutečný počet měření.
+
+![Mediány trénovací a validační ztráty pro všech 20 topologií](graf-e02-prubehy.svg)
+
+### Stejná topologie a výpočetní cena
+
+Níže jsou průměry pěti seedů pro $K=4,d=16$. Čistý čas obsahuje
+také výpočet gradientů a Adam. Algoritmická paměť zahrnuje
+datovou sadu, model, pomocné objekty a prostor pro uložený
+validační checkpoint. Typ checkpointu rezervuje prostor
+pro větší z obou modelů i v referenčním běhu. Modelová a
+pracovní paměť inference tvoří
+samostatný součet. Procesní špička RSS je evidována v CSV.
+
+| Metrika | FF | BNN |
+|---|---:|---:|
+| Trénovatelné parametry | 2 243 | 2 563 |
+| Konečná validační přesnost | 91,33 % | 91,33 % |
+| Konečná validační ztráta | 0,57438 | 0,59062 |
+| Nejnižší validační ztráta | 0,17423 | 0,17568 |
+| První dosažení 90 % validace, epocha | 25 | 20 |
+| Čistý čas do prvních 90 % validace | 9,31 ms | 11,76 ms |
+| Čistý čas 1 000 epoch | 0,332 s | 0,573 s |
+| Průměrná latence inference | 1,844 µs | 2,605 µs |
+| Model a pracovní prostor inference | 9 188 B | 10 468 B |
+| Algoritmická paměť trénování | 52 960 B | 58 400 B |
+
+Obě varianty mají 2 160 synaptických MAC na dopředný průchod.
+Bézierovy aktivace v této topologii navíc spotřebují 1 040
+násobení a 400 sčítání nebo odčítání. Validační ztráta po
+svém minimu často rostla při dalším poklesu trénovací ztráty.
+Validace je malá a další trénování může zvyšovat jistotu
+chybných predikcí i při téměř stejné přesnosti.
+
+### Parametrické rozpočty a minima
+
+Při stejných 39 parametrech dosáhla BNN $(K=0,d=3)$
+92 % a FF $(K=2,d=2)$ 86 %. Při 29 parametrech byl výsledek
+opačný, FF $(K=1,d=2)$ dosáhla 91,33 % a BNN $(K=2,d=1)$
+80 %. Při 27 parametrech dosáhly obě architektury 90 %.
+Vliv rozpočtu se zde prolíná s volbou šířky a hloubky.
+
+![Validační přesnost a latence podle počtu parametrů](graf-e02-efektivita.svg)
+
+| Práh průměrné validace | FF po poslední epoše | BNN po poslední epoše | FF podle min. ztráty | BNN podle min. ztráty |
+|---|---|---|---|---|
+| 80 % a 85 % | 11 parametrů, 4/5 | 15 parametrů, 4/5 | 11 parametrů, 4/5 | 15 parametrů, 4/5 |
+| 90 % | 19 parametrů, 5/5 | 27 parametrů, 4/5 | 19 parametrů, 5/5 | 45 parametrů, 5/5 |
+| 93 % | Nedosaženo | Nedosaženo | Nedosaženo | Nedosaženo |
+
+U každého minima je uveden počet seedů, které dosáhly daného
+prahu jednotlivě. Konečná minima pro 90 % mají obě $K=0,d=2$.
+BNN pro 90 % podle nejnižší validační ztráty má $K=1,d=2$.
+Jde o minima testované sady konfigurací.
+
+### Oddělený test a tvar aktivací
+
+Pro oddělený test byly předem vybrány konfigurace s nejvyšším
+průměrem validační přesnosti v každém ze dvou režimů checkpointu
+a s minimálním počtem parametrů pro 90 % validace. Sjednocení
+dalo sedm konfigurací. Pro konečná minima s 19 a 27 parametry
+byla průměrná testovací přesnost obou 96,67 %. Konečná testovací
+ztráta byla 0,08217 pro FF a 0,11444 pro BNN. U těchto stejných
+konfigurací měl checkpoint podle nejnižší validační ztráty
+testovací přesnost 96,67 % a 95,33 % a ztrátu 0,08247 a 0,08255.
+Úplný přehled testovaných checkpointů obsahuje export.
+
+![Výchozí a naučené aktivace čtyř neuronů kodéru](graf-e02-aktivace.svg)
+
+Graf ukazuje tvar jednotlivých aktivací při změně preaktivace
+a odlišuje konečný rozsah skutečně pozorovaný na trénovacích
+datech. Změny koeficientů dokládají, že Adam aktivace upravoval.
+Vztah těchto změn k roli jednotlivých neuronů z průchodů
+a samotných křivek určit nelze.
 
 ## Závěr
 
-Specifikace vymezuje párové srovnání aktivací, parametrických
-rozpočtů a hloubek. Přímá Bernsteinova báze, způsob párování
-rozpočtů a pravidla diagnostiky jsou předloženy k potvrzení.
-O výsledku rozhodnou měření, včetně případů, kdy Bézierova
-síť nepřinese výhodu.
+*Stav závěru je návrh k odsouhlasení.*
+
+Kubický Bézierův neuron přidává schopnost nemonotónní skalární
+transformace a při inicializaci reprodukuje tanh (H01).
+Měření Iris nepotvrdilo soustavný přínos pro kvalitu celé sítě.
+Při cíli 90 % měla v prozkoumané sadě nižší parametrickou cenu
+FF (H02). Obě varianty cíle dosáhly bez vnitřních vrstev a
+stejnou šířkou kodéru (H03). BNN někdy dosáhla cíle v méně
+epochách, což se při stejné topologii nemuselo projevit v
+čistém čase. Test a validační ztráta neprokázaly soustavnou
+výhodu generalizace (H04). Dražší Bézierův výpočet se u
+nejmenších modelů s cílovou přesností nevyrovnal zmenšením sítě
+(H05).
+
+Závěr platí pro Iris, jednu stratifikovanou dělicí sadu, pět
+seedů inicializace a měřený hardware. Malý validační a testovací
+vzorek omezuje citlivost srovnání. Další ověření může použít více
+předem určených rozdělení a úlohu, jejíž řešení vyžaduje
+nemonotónní transformace v omezeném parametrickém rozpočtu.
 
 ## Slovník pojmů
 
