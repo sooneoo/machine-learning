@@ -12,68 +12,109 @@
 
 
 static bool test_dataset(char *error, size_t error_size) {
-    Dataset first = {.rng_state = 7, .max_hops = NN_MAX_HOPS};
-    Dataset replay = {.rng_state = 7, .max_hops = NN_MAX_HOPS};
-    size_t histogram[NN_MAX_HOPS + 1] = {0};
-    bool self_loop = false;
-    bool two_cycle = false;
+    Dataset first;
+    Dataset replay;
+    bool seen[IRIS_COUNT] = {false};
+    size_t classes[3][NN_CLASSES] = {{0}};
+    TEST_ASSERT(!dataset_load(&first, "", 51, 7), "Missing file must fail");
+    TEST_ASSERT(dataset_load(&first, IRIS_DEFAULT_PATH, 51, 7)
+            && dataset_load(&replay, IRIS_DEFAULT_PATH, 51, 7),
+            "Load 150 original UCI rows");
+    TEST_ASSERT(memcmp(first.records, replay.records, sizeof(first.records))
+            == 0, "Split and normalization must be reproducible");
 
-    for (size_t sample = 0; sample < 17000; sample++) {
-        const Dataset_Record *value = dataset_record(&first);
-        const Dataset_Record *same = dataset_record(&replay);
-        TEST_ASSERT(value == &first.record && same == &replay.record,
-                "The dataset must return its own reusable buffer");
-        TEST_ASSERT(memcmp(value->X, same->X, sizeof(value->X)) == 0
-                && memcmp(value->Y, same->Y, sizeof(value->Y)) == 0,
-                "Separate instances with the same seed must replay alike");
+    for (size_t i = 0; i < IRIS_COUNT; i++) {
+        size_t source = first.source_row[i];
+        size_t group = i < 90 ? 0 : i < 120 ? 1 : 2;
+        size_t label = nn_argmax(first.records[i].Y);
+        TEST_ASSERT(source < IRIS_COUNT && !seen[source],
+                "Source rows must be disjoint across splits");
+        seen[source] = true;
+        TEST_ASSERT(label == source / 50, "UCI species mapping must agree");
+        classes[group][label]++;
 
-        size_t edges[NN_NODES];
-
-        for (size_t row = 0; row <= NN_NODES; row++) {
-            size_t ones = 0;
-
-            for (size_t col = 0; col < NN_NODES; col++) {
-                float entry = value->X[row * NN_NODES + col];
-                TEST_ASSERT(entry == 0.0f || entry == 1.0f, "Nonbinary input");
-                ones += entry == 1.0f;
-            }
-
-            TEST_ASSERT(ones == 1, "Each graph row and start must be one-hot");
-
-            if (row < NN_NODES) {
-                edges[row] = nn_argmax(value->X + row * NN_NODES);
-            }
+        for (size_t j = 0; j < NN_CLASSES; j++) {
+            TEST_ASSERT(first.records[i].Y[j] == (float)(j == label),
+                    "Targets must be one-hot");
         }
 
-        size_t expected = nn_argmax(value->X + NN_NODES * NN_NODES);
-        float encoded = value->X[NN_INPUT_COUNT - 1];
-        size_t hops = (size_t)(encoded * NN_MAX_HOPS);
-        TEST_ASSERT(hops <= NN_MAX_HOPS
-                && encoded == (float)hops / NN_MAX_HOPS,
-                "Invalid hop encoding");
-        histogram[hops]++;
-
-        for (size_t node = 0; node < NN_NODES; node++) {
-            self_loop |= edges[node] == node;
-            two_cycle |= edges[node] != node && edges[edges[node]] == node;
+        for (size_t j = 0; j < NN_INPUT_COUNT; j++) {
+            TEST_ASSERT(isfinite(first.records[i].X[j]),
+                    "Standardized features must be finite");
         }
 
-        for (size_t step = 0; step < hops; step++) {
-            expected = edges[expected];
-        }
+        size_t end = group == 0 ? 90 : group == 1 ? 120 : 150;
 
-        for (size_t node = 0; node < NN_NODES; node++) {
-            TEST_ASSERT(value->Y[node] == (float)(node == expected),
-                    "Target must identify only the reachable destination");
+        for (size_t j = end; j < IRIS_COUNT; j++) {
+            TEST_ASSERT(memcmp(first.records[i].X, first.records[j].X,
+                    sizeof(first.records[i].X)) != 0,
+                    "Reference split must not separate duplicate features");
         }
     }
 
-    TEST_ASSERT(self_loop && two_cycle, "Cycles and self-loops must occur");
-
-    for (size_t hop = 0; hop <= NN_MAX_HOPS; hop++) {
-        TEST_ASSERT(histogram[hop] > 850 && histogram[hop] < 1150,
-                "Hop histogram differs from approximate uniformity");
+    for (size_t label = 0; label < NN_CLASSES; label++) {
+        TEST_ASSERT(classes[0][label] == 30 && classes[1][label] == 10
+                && classes[2][label] == 10, "Stratification must be 30/10/10");
     }
+
+    for (size_t col = 0; col < NN_INPUT_COUNT; col++) {
+        double mean = 0.0;
+        double square = 0.0;
+
+        for (size_t row = 0; row < IRIS_TRAIN_COUNT; row++) {
+            double value = first.records[row].X[col];
+            mean += value;
+            square += value * value;
+        }
+
+        TEST_ASSERT(fabs(mean / IRIS_TRAIN_COUNT) < 3e-6
+                && fabs(square / IRIS_TRAIN_COUNT - 1.0) < 3e-6,
+                "Training split must have standardized moments");
+    }
+
+    FILE *raw = fopen(IRIS_DEFAULT_PATH, "r");
+    TEST_ASSERT(raw != NULL, "Open original file for a separate check");
+    bool same_transform = true;
+
+    for (size_t source = 0; source < IRIS_COUNT; source++) {
+        double x[NN_INPUT_COUNT];
+
+        if (fscanf(raw, " %lf,%lf,%lf,%lf,%*31[^\r\n]", &x[0], &x[1],
+                &x[2], &x[3]) != NN_INPUT_COUNT) {
+            same_transform = false;
+            break;
+        }
+
+        size_t i = 0;
+
+        while (first.source_row[i] != source) {
+            i++;
+        }
+
+        for (size_t col = 0; col < NN_INPUT_COUNT; col++) {
+            double expected = (x[col] - first.mean[col]) / first.deviation[col];
+            same_transform &= fabs(expected - first.records[i].X[col]) < 3e-6;
+        }
+    }
+
+    fclose(raw);
+    TEST_ASSERT(same_transform, "All splits must use the train transform");
+
+    for (size_t epoch = 0; epoch < 2; epoch++) {
+        bool consumed[IRIS_TRAIN_COUNT] = {false};
+        dataset_shuffle(&first);
+        dataset_shuffle(&replay);
+
+        for (size_t i = 0; i < IRIS_TRAIN_COUNT; i++) {
+            size_t index = (size_t)(dataset_record(&first) - first.records);
+            size_t repeated = (size_t)(dataset_record(&replay)
+                    - replay.records);
+            TEST_ASSERT(index < IRIS_TRAIN_COUNT && !consumed[index]
+                    && index == repeated, "Replay full train permutation");
+            consumed[index] = true;
+        }
+    }
+
     return true;
 }
 
@@ -92,7 +133,8 @@ static void tie_layers(FF_Network *ff, const R_Network *r) {
 static bool test_tied_inference(char *error, size_t error_size) {
     FF_Network ff;
     R_Network r;
-    Dataset dataset = {.rng_state = 5, .max_hops = NN_MAX_HOPS};
+    Dataset dataset;
+    TEST_ASSERT(dataset_load(&dataset, IRIS_DEFAULT_PATH, 51, 7), "Load Iris");
     ff_network_init(&ff, 42);
     r_network_init(&r, 42);
     if (NN_STEPS > 1) {
@@ -107,9 +149,9 @@ static bool test_tied_inference(char *error, size_t error_size) {
         const Dataset_Record *record = dataset_record(&dataset);
         NN_Trace a;
         NN_Trace b;
-        float logits[NN_NODES];
-        float f[NN_NODES];
-        float g[NN_NODES];
+        float logits[NN_CLASSES];
+        float f[NN_CLASSES];
+        float g[NN_CLASSES];
         ff_network_trace(&ff, record->X, &a);
         r_network_trace(&r, record->X, &b);
         ff_network_logits(&ff, record->X, logits);
@@ -151,16 +193,16 @@ static bool test_tied_inference(char *error, size_t error_size) {
 
 
 static bool test_softmax(char *error, size_t error_size) {
-    float logits[NN_NODES] = {0};
-    float shifted[NN_NODES];
-    float target[NN_NODES] = {[1] = 1.0f};
-    float first[NN_NODES];
-    float second[NN_NODES];
+    float logits[NN_CLASSES] = {0};
+    float shifted[NN_CLASSES];
+    float target[NN_CLASSES] = {[1] = 1.0f};
+    float first[NN_CLASSES];
+    float second[NN_CLASSES];
     float peak;
     logits[1] = -2000.0f;
     logits[2] = 2.0f;
 
-    for (size_t i = 0; i < NN_NODES; i++) {
+    for (size_t i = 0; i < NN_CLASSES; i++) {
         shifted[i] = logits[i] + 1000.0f;
     }
 
@@ -173,7 +215,7 @@ static bool test_softmax(char *error, size_t error_size) {
     nn_softmax(logits, first, &peak);
     double sum = 0.0;
 
-    for (size_t i = 0; i < NN_NODES; i++) {
+    for (size_t i = 0; i < NN_CLASSES; i++) {
         sum += first[i];
     }
 
@@ -196,7 +238,7 @@ static double ref_loss(const FF_Network *ff, const R_Network *r,
     const float *dw = ff ? ff->decoder_weights : r->decoder_weights;
     const float *db = ff ? ff->decoder_bias : r->decoder_bias;
     double h[NN_STEPS + 1][NN_HIDDEN_COUNT];
-    double logits[NN_NODES];
+    double logits[NN_CLASSES];
 
     for (size_t j = 0; j < NN_HIDDEN_COUNT; j++) {
         double sum = ref_value(eb + j, probe, offset);
@@ -229,7 +271,7 @@ static double ref_loss(const FF_Network *ff, const R_Network *r,
 
     double maximum = -INFINITY;
 
-    for (size_t j = 0; j < NN_NODES; j++) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
         logits[j] = ref_value(db + j, probe, offset);
 
         for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
@@ -242,7 +284,7 @@ static double ref_loss(const FF_Network *ff, const R_Network *r,
 
     double sum = 0.0;
 
-    for (size_t j = 0; j < NN_NODES; j++) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
         sum += exp(logits[j] - maximum);
     }
 
@@ -253,8 +295,9 @@ static double ref_loss(const FF_Network *ff, const R_Network *r,
 static bool test_gradients(char *error, size_t error_size) {
     FF_Optimizer ff;
     R_Optimizer r;
-    Dataset dataset = {.rng_state = 31, .min_hops = 16, .max_hops = 16};
-    const Dataset_Record *record = dataset_record(&dataset);
+    const Dataset_Record value = {.X = {-1.25f, 0.375f, -0.5f, 1.125f},
+        .Y = {0.0f, 1.0f, 0.0f}};
+    const Dataset_Record *record = &value;
     ff_optimizer_init(&ff, 42);
     r_optimizer_init(&r, 42);
     tie_layers(&ff.model, &r.model);
@@ -364,74 +407,77 @@ static bool test_gradients(char *error, size_t error_size) {
 
 
 static bool test_counts(char *error, size_t error_size) {
-    if (NN_STEPS == 4) {
-        TEST_ASSERT(sizeof(FF_Network) == 51600 * sizeof(float),
-                "Incorrect feedforward count");
+    if (NN_HIDDEN_COUNT == 16 && NN_STEPS == 4) {
+        TEST_ASSERT(sizeof(FF_Network) == 2243 * sizeof(float),
+                "Incorrect reference feedforward count");
+        TEST_ASSERT(sizeof(R_Network) == 659 * sizeof(float),
+                "Incorrect reference recurrent count");
     }
 
-    TEST_ASSERT(sizeof(R_Network) == 26832 * sizeof(float),
-            "Incorrect recurrent count");
+    size_t core = 2 * NN_HIDDEN_COUNT * NN_HIDDEN_COUNT + NN_HIDDEN_COUNT;
+    size_t common = NN_HIDDEN_COUNT * (NN_INPUT_COUNT + 1)
+            + NN_CLASSES * (NN_HIDDEN_COUNT + 1);
+    TEST_ASSERT(sizeof(FF_Network) == (common + NN_STEPS * core) * sizeof(float)
+            && sizeof(R_Network) == (common + core) * sizeof(float),
+            "Parameterized model counts must agree with shapes");
     return true;
 }
 
 
-static bool test_overfit(char *error, size_t error_size) {
-    enum { SAMPLES = 32, UPDATES = 512 };
-    Dataset_Record records[SAMPLES];
-    Dataset data = {.rng_state = 204, .max_hops = NN_MAX_HOPS};
-    FF_Optimizer ff;
-    R_Optimizer r;
+/** @brief Compare both paths at the final 10-record batch of an epoch. */
+static bool test_partial_batch(char *error, size_t error_size) {
+    Dataset data;
+    Dataset_Record records[10];
+    FF_Optimizer actual_ff;
+    FF_Optimizer expected_ff;
+    R_Optimizer actual_r;
+    R_Optimizer expected_r;
+    TEST_ASSERT(dataset_load(&data, IRIS_DEFAULT_PATH, 51, 7), "Load Iris");
+    dataset_shuffle(&data);
 
-    if (NN_STEPS != 4) {
-        return true;
+    for (size_t i = 0; i < 80; i++) {
+        dataset_record(&data);
     }
 
-    for (size_t i = 0; i < SAMPLES; i++) {
+    for (size_t i = 0; i < 10; i++) {
         records[i] = *dataset_record(&data);
-
-        for (size_t j = 0; j < i; j++) {
-            TEST_ASSERT(memcmp(records[i].X, records[j].X,
-                    sizeof(records[i].X)) != 0, "Overfit inputs must differ");
-        }
     }
 
-    ff_optimizer_init(&ff, 42);
-    r_optimizer_init(&r, 42);
+    data.cursor = 80;
+    ff_optimizer_init(&actual_ff, 42);
+    ff_optimizer_init(&expected_ff, 42);
+    r_optimizer_init(&actual_r, 42);
+    r_optimizer_init(&expected_r, 42);
+    double f_loss = ff_optimizer_backward(&actual_ff, &data, 10);
+    TEST_ASSERT(data.cursor == IRIS_TRAIN_COUNT, "FF consumes ten rows");
+    data.cursor = 80;
+    double r_loss = r_optimizer_backward(&actual_r, &data, 10);
+    TEST_ASSERT(data.cursor == IRIS_TRAIN_COUNT, "R consumes ten rows");
+    double f_sum = 0.0;
+    double r_sum = 0.0;
 
-    for (size_t i = 0; i < UPDATES; i++) {
-        ff_optimizer_fixed(&ff, records, SAMPLES);
-        r_optimizer_fixed(&r, records, SAMPLES);
-        ff_optimizer_update(&ff, 0.01f);
-        r_optimizer_update(&r, 0.01f);
+    for (size_t i = 0; i < 10; i++) {
+        ff_optimizer_fixed(&expected_ff, &records[i], 1);
+        r_optimizer_fixed(&expected_r, &records[i], 1);
+        f_sum += expected_ff.gradient.encoder_weights[0];
+        r_sum += expected_r.gradient.encoder_weights[0];
     }
 
-    double f_loss = ff_optimizer_fixed(&ff, records, SAMPLES);
-    double r_loss = r_optimizer_fixed(&r, records, SAMPLES);
-    size_t f_correct = 0;
-    size_t r_correct = 0;
-
-    for (size_t i = 0; i < SAMPLES; i++) {
-        float f[NN_NODES];
-        float g[NN_NODES];
-        ff_network_logits(&ff.model, records[i].X, f);
-        r_network_logits(&r.model, records[i].X, g);
-        f_correct += nn_argmax(f) == nn_argmax(records[i].Y);
-        r_correct += nn_argmax(g) == nn_argmax(records[i].Y);
-    }
-
-    printf("  Overfit %d updates: FF %.8g %zu/%d, R %.8g %zu/%d\n",
-            UPDATES, f_loss, f_correct, SAMPLES, r_loss, r_correct, SAMPLES);
-    TEST_ASSERT(f_loss < 0.01 && r_loss < 0.01
-            && f_correct == SAMPLES && r_correct == SAMPLES,
-            "Overfit target was not reached within fixed budget");
+    TEST_ASSERT(isfinite(f_loss) && isfinite(r_loss), "Finite batch losses");
+    ff_optimizer_update(&actual_ff, 0.001f);
+    r_optimizer_update(&actual_r, 0.001f);
+    TEST_ASSERT(fabs(actual_ff.first.encoder_weights[0] - 0.01 * f_sum) < 1e-7
+            && fabs(actual_r.first.encoder_weights[0] - 0.01 * r_sum) < 1e-7,
+            "The first moment must divide by ten instead of sixteen");
     return true;
 }
 
 
 static bool test_batch_adam(char *error, size_t error_size) {
     R_Optimizer r;
-    Dataset a = {.rng_state = 105, .max_hops = NN_MAX_HOPS};
-    Dataset b = {.rng_state = 105, .max_hops = NN_MAX_HOPS};
+    Dataset a;
+    TEST_ASSERT(dataset_load(&a, IRIS_DEFAULT_PATH, 51, 7), "Load Iris");
+    Dataset b = a;
     r_optimizer_init(&r, 42);
     double first_loss = r_optimizer_backward(&r, &a, 1);
     double first_gradient = r.gradient.decoder_bias[0];
@@ -477,13 +523,13 @@ static bool test_batch_adam(char *error, size_t error_size) {
 
 int main(void) {
     const TestCase cases[] = {
-        {"dataset replay, one-hot encoding and targets", test_dataset},
+        {"Iris loading, split, normalization and replay", test_dataset},
         {"tied inference and trace agreement", test_tied_inference},
         {"stable softmax and cross-entropy", test_softmax},
         {"shared and numerical gradients", test_gradients},
         {"batch mean and Adam updates", test_batch_adam},
         {"parameter counts", test_counts},
-        {"fixed-set overfit", test_overfit}
+        {"last partial batch", test_partial_batch}
     };
     const TestSuite suite = {
         .name = "recursive-nn", .tests = cases,

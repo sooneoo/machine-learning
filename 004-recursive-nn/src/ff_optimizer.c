@@ -11,7 +11,7 @@
 /** @brief Accumulate one sample before the dataset reuses its record buffer. */
 static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
     NN_Trace trace;
-    float decoder_delta[NN_NODES];
+    float decoder_delta[NN_CLASSES];
     float delta[2][NN_HIDDEN_COUNT];
     float encoder_delta[NN_HIDDEN_COUNT] = {0};
     const FF_Network *model = &self->model;
@@ -19,7 +19,7 @@ static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
     ff_network_trace(model, record->X, &trace);
     float loss = nn_loss(trace.logits, record->Y, decoder_delta);
 
-    nn_backprop(NN_NODES, NN_HIDDEN_COUNT, model->decoder_weights,
+    nn_backprop(NN_CLASSES, NN_HIDDEN_COUNT, model->decoder_weights,
             trace.state[NN_STEPS], decoder_delta, sum->decoder_weights,
             sum->decoder_bias, delta[NN_STEPS % 2]);
 
@@ -107,10 +107,10 @@ void ff_optimizer_update(FF_Optimizer *self, float rate) {
                 sum->hidden_bias[i], step);
     }
 
-    nn_adam_update(NN_NODES * NN_HIDDEN_COUNT, model->decoder_weights,
+    nn_adam_update(NN_CLASSES * NN_HIDDEN_COUNT, model->decoder_weights,
             first->decoder_weights, second->decoder_weights,
             sum->decoder_weights, step);
-    nn_adam_update(NN_NODES, model->decoder_bias, first->decoder_bias,
+    nn_adam_update(NN_CLASSES, model->decoder_bias, first->decoder_bias,
             second->decoder_bias, sum->decoder_bias, step);
     self->count = 0;
 }

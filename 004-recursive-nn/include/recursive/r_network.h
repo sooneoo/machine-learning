@@ -13,8 +13,8 @@ typedef struct {
     float hidden_weights[NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
     float input_weights[NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
     float hidden_bias[NN_HIDDEN_COUNT];
-    float decoder_weights[NN_NODES * NN_HIDDEN_COUNT];
-    float decoder_bias[NN_NODES];
+    float decoder_weights[NN_CLASSES * NN_HIDDEN_COUNT];
+    float decoder_bias[NN_CLASSES];
 } R_Network;
 
 /** @brief Initialize live caller storage with Glorot weights and zero biases.
@@ -29,7 +29,7 @@ void r_network_init(R_Network *self, uint64_t seed);
  *  @param logits Caller-owned output array.
  */
 void r_network_logits(const R_Network *self,
-        const float input[NN_INPUT_COUNT], float logits[NN_NODES]);
+        const float input[NN_INPUT_COUNT], float logits[NN_CLASSES]);
 
 /** @brief Predict probabilities for one encoded record.
  *  @param self Initialized network.
@@ -37,7 +37,7 @@ void r_network_logits(const R_Network *self,
  *  @param output Caller-owned probability array.
  */
 void r_network_forward(const R_Network *self,
-        const float input[NN_INPUT_COUNT], float output[NN_NODES]);
+        const float input[NN_INPUT_COUNT], float output[NN_CLASSES]);
 
 /** @brief Evaluate one input and capture the five states and final logits.
  *  @param self Initialized network.
@@ -53,6 +53,6 @@ void r_network_trace(const R_Network *self,
  *  @param logits Caller-owned score array disjoint from state.
  */
 void r_network_decode(const R_Network *self,
-        const float state[NN_HIDDEN_COUNT], float logits[NN_NODES]);
+        const float state[NN_HIDDEN_COUNT], float logits[NN_CLASSES]);
 
 #endif

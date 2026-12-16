@@ -20,7 +20,7 @@ void r_network_init(R_Network *self, uint64_t seed) {
     memset(self, 0, sizeof(*self));
     /* The encoder, decoder and first inner matrix share initial draws. */
     nn_glorot(self->encoder_weights, NN_HIDDEN_COUNT, NN_INPUT_COUNT, &seed);
-    nn_glorot(self->decoder_weights, NN_NODES, NN_HIDDEN_COUNT, &seed);
+    nn_glorot(self->decoder_weights, NN_CLASSES, NN_HIDDEN_COUNT, &seed);
     nn_glorot(self->hidden_weights, NN_HIDDEN_COUNT,
             NN_HIDDEN_COUNT, &seed);
     nn_glorot(self->input_weights, NN_HIDDEN_COUNT,
@@ -29,14 +29,14 @@ void r_network_init(R_Network *self, uint64_t seed) {
 
 
 void r_network_decode(const R_Network *self,
-        const float state[NN_HIDDEN_COUNT], float logits[NN_NODES]) {
-    nn_affine(NN_NODES, NN_HIDDEN_COUNT, self->decoder_weights,
+        const float state[NN_HIDDEN_COUNT], float logits[NN_CLASSES]) {
+    nn_affine(NN_CLASSES, NN_HIDDEN_COUNT, self->decoder_weights,
             self->decoder_bias, state, logits);
 }
 
 
 void r_network_logits(const R_Network *self,
-        const float input[NN_INPUT_COUNT], float logits[NN_NODES]) {
+        const float input[NN_INPUT_COUNT], float logits[NN_CLASSES]) {
     float encoded[NN_HIDDEN_COUNT];
     float states[2][NN_HIDDEN_COUNT];
     const float *current = encoded;
@@ -53,8 +53,8 @@ void r_network_logits(const R_Network *self,
 
 
 void r_network_forward(const R_Network *self,
-        const float input[NN_INPUT_COUNT], float output[NN_NODES]) {
-    float logits[NN_NODES];
+        const float input[NN_INPUT_COUNT], float output[NN_CLASSES]) {
+    float logits[NN_CLASSES];
     float maximum;
     r_network_logits(self, input, logits);
     nn_softmax(logits, output, &maximum);

@@ -1,60 +1,53 @@
-# E01 · Sdílení parametrů při sledování ukazatelů
+# E01 · Sdílení parametrů při klasifikaci Iris
 
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 11 |
-| Stav | Implementace a omezená diagnostika ověřeny na Linuxu x86-64. Závěr k posouzení. |
+| Revize | 12 |
+| Stav | Implementace a referenční běhy ověřeny na Linuxu x86-64. Závěr k posouzení. |
 
 ## Cíl a rozsah
 
-E01 zkoumá vliv sdílení parametrů mezi čtyřmi výpočetními kroky na
-přesnost, ztrátu a výpočetní nároky. Obě sítě dostávají ve všech krocích
-původní stav kodéru a stav předchozího kroku. Řeší stejný vstup stejným
-počtem operací. Liší se tím, zda mají čtyři sady parametrů jádra, nebo
-jednu opakovaně použitou sadu. Počty parametrů udáváme ve skalárech,
-paměť v bajtech nebo MiB, časy v sekundách nebo mikrosekundách.
+Ověřit trénovatelnost dopředné sítě na Iris a porovnat ji s rekurzivní
+sítí menšího parametrického rozsahu. Obě sítě dostávají ve všech krocích
+výstup kodéru a předchozí stav. Jediným architektonickým rozdílem je
+sdílení parametrů jádra. Počty parametrů udáváme ve skalárech, paměť
+v bajtech nebo MiB, časy v sekundách nebo mikrosekundách.
 
-Dřívější běhy bez přímého vstupu z kodéru a s rozsahem jednoho až čtyř
-přechodů zachycují [graf trénování](graf-pointer-chasing-trenovani.svg),
-[graf inference](graf-pointer-chasing-inference.svg) a [běh na 100 epoch](graf-pointer-chasing-trenovani-100.svg).
-Patří k předchozí architektuře a jiné distribuci úloh.
+## Úloha a data
 
-## Úloha a generátor
+Používáme původní soubor `iris.data` od R. A. Fishera se 150
+nezměněnými záznamy, včetně hodnot, ke kterým UCI uvádí errata.
+Dataset má licenci CC BY 4.0. [UCI Iris](https://archive.ics.uci.edu/dataset/53/iris)
+· [DOI 10.24432/C56C76](https://doi.org/10.24432/C56C76).
+Každý vstup má čtyři atributy v centimetrech. V pořadí jde o délku
+a šířku kališního lístku a délku a šířku korunního lístku. One-hot
+cíle jsou $(1,0,0)$ pro setosa, $(0,1,0)$ pro versicolor a $(0,0,1)$
+pro virginica.
 
-Graf má $N=16$ uzlů s právě jedním následníkem $g(i)$ pro každý uzel $i$.
-Platí $G_{ij}=1$ právě tehdy, když $g(i)=j$. Je-li $s$ počáteční uzel
-a $n$ počet přechodů, je správný výstup $y=g^{(n)}(s)$, kde $g^{(0)}(s)=s$.
-Po komponentách je cílem one-hot vektor $\mathbf e_y$. Vstup je
-sloupcový vektor $\mathbf x$ délky $N^2+N+1=273$.
+Dataset má 90 trénovacích, 30 validačních a 30 testovacích vzorků.
+Každá třída má v příslušné množině 30, 10 a 10 vzorků. Fisherovo–Yatesovo
+promíchání používá SplitMix64 a výběr bez modulo zkreslení. Seed
+rozdělení 51 je první seed od 42, při němž se totožné vstupy
+nedostaly do různých množin. Tato podmínka byla ověřena z dat bez
+použití výsledků modelů. Pořadí epochy má nezávislý stream se seedem
+`0xa6c172e34b592d08`. Inicializace vah používá seed 42.
 
+Pro atribut $i=0,\ldots,3$ počítáme z 90 trénovacích řádků následující hodnoty.
 $$
-\mathbf x=\operatorname{Concat}(\operatorname{Flatten}(G),\mathbf e_s,
-\tfrac{n}{16}).
+\mu_i=\frac{1}{90}\sum_r x_{ri},\qquad
+\sigma_i=\sqrt{\frac{1}{90}\sum_r(x_{ri}-\mu_i)^2},\qquad
+x'_i=\frac{x_i-\mu_i}{\sigma_i}.
 $$
 
-`Dataset` používá vlastní stav SplitMix64. Začátek a jednotlivé
-následníky volí rovnoměrně. Grafy připouštějí cykly i hrany do sebe.
-Počet $n$ je rovnoměrný na zadaném celočíselném intervalu
-$[n_{\min},n_{\max}]\subseteq[0,16]$. Pro šířku intervalu $m$ generátor
-odmítá prefix délky $2^{64}\bmod m$ a teprve poté vezme zbytek po dělení.
-Každý zbytek má stejně mnoho přijatých reprezentací. Normalizační
-jmenovatel zůstává 16 i v diagnostice s pevným nebo užším rozsahem.
-Referenční chůze grafem probíhá při označení vzorku, v diagnostice
-referenční trasy a v testech.
-
-`Dataset_Record` vlastní pole `X[273]` a `Y[16]`. `dataset_record()`
-vrací adresu vloženého záznamu. Obsah vydrží do dalšího volání nad
-týmž objektem a adresa do konce jeho životnosti. Volající inicializuje
-platný interval a seed. Trénování, validace, test a inicializace vah
-mají samostatné stavy. Seed modelu je 42. Trénovací, validační a
-testovací seedy jsou postupně `0xa6c172e34b592d08`, `0xcd59b7248a10f63e`
-a `0xfe29d876e445c1af`. Obě varianty odebírají stejný trénovací
-proud ve stejném pořadí.
+Momenty jsou populační a vychází pouze z trénovacích řádků.
+Stejnou transformaci používají všechny tři množiny. Síť dostává
+obecné reálné vstupy včetně záporných čísel. Vyhrazený test slouží
+pouze k vyhodnocení hotových modelů.
 
 ## Dopředný výpočet
 
-Označme $d=64$ šířku stavu a $K=4$ počet vnitřních kroků. Vektory
+Označme $d=16$ šířku stavu a $K=4$ počet vnitřních kroků. Vektory
 jsou sloupcové. Kodér určí $h_0$, který se pro daný vstup dále nemění.
 Dekodér vytvoří logity $z$ z posledního stavu.
 
@@ -66,30 +59,29 @@ $$
 
 Ve feedforward síti má každé $k=0,\ldots,K-1$ vlastní $W_k,U_k,b_k$.
 V rekurzivní síti jsou to pro všechna $k$ stejné $W,U,b$. Hloubka
-$K$ je nezávislá na $n$. Pravděpodobnost uzlu $i$ je
+$K$ je pevná pro všechny vzorky. Pravděpodobnost třídy $i$ je
 $\hat y_i=\exp(z_i)/\sum_j\exp(z_j)$. Greedy predikce vybírá největší
 logit a při shodě nižší index.
 
 | Část | Matice a vektory | Dopředná síť | Rekurzivní síť |
 |---|---|---:|---:|
-| Kodér | $W_e\in\mathbb R^{64\times273}, b_e\in\mathbb R^{64}$ | 17 536 | 17 536 |
-| Jádro | $W_k,U_k\in\mathbb R^{64\times64}, b_k\in\mathbb R^{64}$ | 33 024 | 8 256 |
-| Dekodér | $W_o\in\mathbb R^{16\times64}, b_o\in\mathbb R^{16}$ | 1 040 | 1 040 |
-| Celkem | | 51 600 | 26 832 |
+| Kodér | $W_e\in\mathbb R^{16\times4}, b_e\in\mathbb R^{16}$ | 80 | 80 |
+| Jádro | $W_k,U_k\in\mathbb R^{16\times16}, b_k\in\mathbb R^{16}$ | 2 112 | 528 |
+| Dekodér | $W_o\in\mathbb R^{3\times16}, b_o\in\mathbb R^{3}$ | 51 | 51 |
+| Celkem | | 2 243 | 659 |
 
-Rozdíl je $(K-1)(2d^2+d)$ parametrů. Obě inference provedou
-$273d+2Kd^2+Nd=51\,264$ akumulací součinu, 320 volání $\tanh$,
-16 exponenciál a skalární výpočet softmaxu. Pro čistou operaci
-matice-vektor počítáme jedno násobení a jedno sčítání na akumulaci.
-Čas knihovních funkcí se měří, nepřevádí se na odhad FLOP.
+Modely mají 8 972 a 2 636 bajtů parametrů v FP32. Sdílení ubírá
+$(K-1)(2d^2+d)=1\,584$ parametrů, tedy 70,62 %. Obě inference
+mají $4d+2Kd^2+3d=2\,160$ hustých akumulací součinu, 80 volání
+$\tanh$ a softmax nad třemi logity.
 
 ## Ztráta a zpětná propagace
 
-Používáme jen kategorickou křížovou entropii konečného výstupu.
-Pro $m=\max_i z_i$ platí:
+Používáme kategorickou křížovou entropii konečného výstupu, kde
+$y$ je index správné třídy a $m=\max_i z_i$.
 
 $$
-L=-\ln\hat y_y=(m-z_y)+\ln\sum_i\exp(z_i-m),\qquad
+L=-\ln\hat{y}_y=(m-z_y)+\ln\sum_i\exp(z_i-m),\qquad
 \delta_o=\frac{\partial L}{\partial z}=\hat{\mathbf y}-\mathbf e_y.
 $$
 
@@ -164,137 +156,117 @@ Glorotovu inicializaci podle svých rozměrů, všechny posuny začínají
 na nule. Společný seed páruje kodér, dekodér a první dvojici matic
 před aktualizací. Modely mají vlastní úložiště.
 
-## Provedení v C a měření
+## Provedení v C a metodika
 
 ```mermaid
 flowchart LR
-    R["Spouštěč a měření"] --> D["Generátor Dataset"]
-    R --> F["FF_Optimizer"]
-    R --> K["R_Optimizer"]
-    D -->|Záznam X a Y| F
-    D -->|Záznam X a Y| K
-    F -->|Vlastní a aktualizuje| FN["FF_Network · čtyři sady"]
-    K -->|Vlastní a aktualizuje| KN["R_Network · jedna sada"]
-    R --> H["HAL · čas a rezidentní paměť"]
-    FN -->|Pět stavů a logity| R
-    KN -->|Pět stavů a logity| R
+    Run["Spouštěč a měření"] --> Data["Dataset · čtení, rozdělení, standardizace"]
+    Data --> FFOpt["FF_Optimizer"]
+    Data --> ROpt["R_Optimizer"]
+    FFOpt --> FF["FF_Network · čtyři sady"]
+    ROpt --> R["R_Network · jedna sada"]
+    FF --> Run
+    R --> Run
+    Run --> HAL["HAL · čas a rezidentní paměť"]
 ```
 
-Veřejná rozhraní jsou v `include/ff`, `include/recursive` a
-`include/dataset`. Moduly mají samostatné zdroje v `src/`. Math
-pomocné funkce používají řádková pole a FP32. Ztráty agregujeme v FP64.
-Dopředná inference uchovává $h_0$ a střídá dva pracovní vektory.
-Dopředný průchod pro trénování uchová všech pět stavů a logity
-jednoho vzorku. Zpětný průchod střídá dva vektory gradientů a
-akumuluje přímé cesty do třetího. Transponovaný součin prochází
-řádky původní matice bez vytváření kopie. Hustý kodér zpracovává
-všechny složky včetně skaláru s počtem přechodů.
+`Dataset` vlastní všech 150 záznamů v pevném poli. Na hranici
+načítání kontroluje tvar, počty tříd, platné hodnoty a nenulovou
+směrodatnou odchylku. `dataset_record()` půjčuje další trénovací
+záznam podle permutace. Validační a testovací řádky zůstávají pevné.
+Modely a Adam používají FP32, výpis průměrných ztrát akumuluje v FP64.
+Sítě a optimalizátory mají oddělené moduly v `src/` a veřejné
+deklarace v `include/`. Inference zachovává $h_0$ a střídá dva
+pracovní vektory. Trénování uchovává pět stavů pro zpětný výpočet.
+Hustý kodér i jeho vnější součin zpracují všechny čtyři hodnoty.
 
-Trénovací objekt vlastní parametry, gradienty a dvě sady Adamových
-momentů v automatickém úložišti. Po trénování a odečtu trénovacího
-paměťového maxima se zachová jen model. Inference běží po skončení
-životnosti optimalizátoru. Algoritmus používá platné inicializované
-objekty, kladnou velikost dávky, konečné FP32 hodnoty a nepřekrývající
-se pracovní výstupy. Platformní čas a čtení paměti implementuje
-`src/hal_linux_x86_64.c`.
+Jedna epocha obsahuje všech 90 promíchaných trénovacích záznamů.
+Při dávce 16 jsou aktualizace po 16, 16, 16, 16, 16 a 10 vzorcích.
+Adam dělí gradient skutečným počtem vzorků. Epochová ztráta váží
+průměr každé dávky počtem jejích vzorků. Výchozí běh používá
+1 000 epoch a rychlost učení 0,001. Počet epoch, rychlost učení,
+dávka a cesta k datům jsou argumenty běhu. Šířka a hloubka jsou
+sestavovací konstanty. Příkazy a přípravu lokálního souboru popisuje
+[README](../README.md).
 
-| ID | Výstup a způsob měření |
-|---|---|
-| M01–M03 | Po každé epoše počty vzorků, kumulativní čistý čas, průměr trénovací ztráty a průběžná validační ztráta. Validace ani výpis se do čistého času nezapočítávají. |
-| M04–M07 | Průměrná ztráta a přesnost konečných vah nad přehráním trénovacího proudu a nad validační sadou. |
-| M08–M09 | Počet parametrů a paměť jejich FP32 prvků. |
-| M10 | `VmHWM` linuxového procesu před zánikem trénovacího objektu. Zahrnuje průběžnou validaci a režii procesu. |
-| M11 | Bajty parametrů a vektorů jedné predikce, bez optimalizátoru a časovací sady vstupů. Jde o výpočet obsahu polí, nikoli procesní RSS. |
-| M12–M13 | Součet trénovacích časů epoch a podíl počtu vzorků tímto časem. |
-| M14–M15 | Medián času jedné predikce a jeho převrácená hodnota. Po zahřátí se sedmkrát měří dopředný průchod předem zakódovanou sadou. |
-| M16–M17 | Validační ztráta a přesnost podle počtu přechodů 0–16. Poslední krok je běžná predikce. |
-| M18 | Analytické počty dopředných akumulací a operací aktivace a softmaxu. Zpětný průchod uvádí $273d+4Kd^2+2Nd=85\,056$ hustých akumulací. Počet nezahrnuje skalární operace ztráty, derivaci aktivací ani Adamovy aktualizace. |
-| M19–M20 | Konečná ztráta a přesnost na rezervovaném testovacím proudu. |
+CSV vypisuje konfiguraci, seed, epochu, počet vzorků, kumulativní
+čistý čas, průběžnou trénovací a validační ztrátu a validační
+přesnost. Čas zahrnuje i promíchání. Validace a výpis probíhají
+mimo měřený úsek. Finální ukazatele na třech množinách používají
+stejné hotové váhy. Linuxový HAL měří monotónní čas a špičku
+rezidentní paměti `VmHWM`. Optimalizátor zanikne před inferencí.
+Měření inference používá jednu zahřívací a sedm měřených sérií
+s opakovanými validačními vstupy. Výstup obsahuje průměrnou
+latenci, medián a propustnost vypočtenou z mediánu.
 
-CSV navíc uvádí bajty gradientů, Adamových momentů, skalárního
-stavu optimalizátoru, trénovacích aktivací a zpětných pracovních
-vektorů. Pro každé $n$ se sledují vnitřní stavy, dekódované výstupy,
-podíl $|h|\ge0{,}99$ a rozdělení předpovězených uzlů. Kód skupiny
-je přímo $n$. Výstupní dekodér byl trénován pouze na $h_K$.
-Čtení mezistavů slouží k diagnostice s pevnými parametry.
+Diagnostika na validační sadě zachovává logity, pravděpodobnosti,
+aktivace, podíl $|h|\ge0{,}99$ a rozdělení predikcí podle třídy.
+CSV s mezistavy identifikuje vzorek číslem původního řádku.
+Dekodér mezistavů slouží k pozorování s pevnými parametry.
+Při trénování se ztráta počítá pouze z posledního stavu.
 
-## Podmínky a ověření
+## Ověření
 
-Výchozí běh používá 1 000 epoch, 4 096 záznamů na epochu,
-dávku 64, rozsah 0–16 a rychlost učení 0,0001. Volby pro obě rychlosti
-učení i diagnostické rozsahy uvádí [README](../README.md).
-Validace a test používají po 4 096 záznamech. Ve všech
-diagnostikách jsou stejná hloubka, šířka, FP32 a normalizátor.
+Testy ověřují 150 načtených řádků, mapování tříd, stratifikaci,
+disjunktní indexy a shodný normalizační převod všech množin.
+Dále ověřují permutaci epochy, hustý výpočet, křížovou entropii,
+Adam, skutečnou velikost poslední dávky a počet parametrů.
+Nezávislá FP64 centrální diference pro reálné vstupy obou
+znamének použila $\varepsilon=10^{-4}$ a toleranci
+$2\cdot10^{-6}+2\cdot10^{-4}|g_{64}|$. Maximální absolutní
+odchylka byla $1{,}27\cdot10^{-7}$ pro $K=4$ a
+$5{,}85\cdot10^{-8}$ pro $K=1$. Kontrola $K=1$ ověřila shodu
+výstupů, gradientů a aktualizací včetně Adamových momentů. Při
+$K=4$ shodné vrstvy daly stejné výstupy a součty gradientů jádra.
 
-`tests/main.c` ověřuje generátor včetně obou mezí a přibližné
-rovnoměrnosti, cyklů a reprodukce, ručně určenou trajektorii
-s neměnným $h_0$, stabilní ztrátu, parametry, zpětný průchod,
-Adam a přeučení 32 různých fixních záznamů. Sestavení se zvláštním
-cache pro $K=1$ ověřuje shodu včetně gradientů, obou momentů a
-aktualizovaných parametrů. Při $K=4$ se porovnávají gradienty
-$W,U,b$, enkodéru a shoda výstupů.
+## Naměřené výsledky
 
-Centrální diference používá samostatnou referenci v FP64,
-$\varepsilon=10^{-4}$ a toleranci $2\cdot10^{-6}+2\cdot10^{-4}|g_{64}|$.
-Vybrané prvky pokrývají kodér včetně sloupce normalizace, dekodér,
-obě matice a posun v každé dopředné vrstvě i všechny typy sdílených
-parametrů. Maximální absolutní odchylka byla $1{,}16\cdot10^{-7}$
-pro $K=4$ a $3{,}19\cdot10^{-8}$ pro $K=1$. Na fixní sadě po
-512 aktualizacích s $\alpha=0{,}01$ dosáhly obě sítě 32/32.
-Křížová entropie byla $4{,}22\cdot10^{-5}$ pro dopřednou a
-$5{,}41\cdot10^{-5}$ pro rekurzivní síť.
+Nejdřív byl ověřen dopředný model, potom se stejnou konfigurací
+rekurzivní. Oba běhy dokončily 1 000 epoch bez neplatných hodnot.
 
-## Výsledky diagnostik
+| Ukazatel | Dopředná síť | Rekurzivní síť |
+|---|---:|---:|
+| Trénovací ztráta | 0,000059 | 0,000095 |
+| Validační ztráta | 0,504850 | 0,411110 |
+| Testovací ztráta | 0,309705 | 0,296036 |
+| Trénovací přesnost | 90/90 | 90/90 |
+| Validační přesnost | 28/30 | 28/30 |
+| Testovací přesnost | 29/30 | 29/30 |
+| Počet parametrů | 2 243 | 659 |
+| Špička rezidentní paměti v MiB | 2,57 | 2,54 |
+| Čistý čas trénování v sekundách | 0,368 | 0,404 |
+| Průměrná latence inference v µs | 2,33 | 2,33 |
 
-Na Linuxu x86-64, GCC s `-O2`, při $\alpha=0{,}001$ a 6 epochách
-na variantu, tedy 24 576 trénovacích vzorcích na běh:
+![Trénovací a validační ztráta na Iris](graf-e01-iris.svg)
 
-| Diagnostika | Přechody | Dopředná ztráta | Dopředná přesnost | Rekurzivní ztráta | Rekurzivní přesnost |
-|---|---|---:|---:|---:|---:|
-| D01 | 0 | 0,0075 | 100,00 % | 0,0116 | 100,00 % |
-| D02 | 1 | 2,5294 | 17,09 % | 2,5494 | 16,72 % |
-| D03 | 2 | 2,4872 | 19,31 % | 2,4971 | 18,77 % |
-| D04 | 3 | 2,4326 | 22,85 % | 2,4470 | 21,34 % |
-| D05 | 4 | 2,3450 | 27,03 % | 2,3542 | 27,12 % |
-| D06 | 0–4 | 2,3300 | 28,27 % | 2,3466 | 27,56 % |
-| D07 | 0–16 | 2,3221 | 26,78 % | 2,3361 | 26,54 % |
-
-Hodnoty jsou ze samostatného testovacího proudu. Křivky znázorňují
-průměrnou trénovací ztrátu po dokončených epochách, validaci D07
-a stejný rozpočet v obou variantách.
-
-![Průběh ztráty v diagnostikách E01](graf-e01-diagnostika.svg)
-
-Největší rozdíl v krátkém běhu nastal mezi nulovým a kladným
-počtem přechodů. D01 ověřuje přenos výchozího uzlu. Výsledek
-D02 ukazuje, že už první přechod je za těchto podmínek obtížný.
-Vyšší přesnost u některých větších počtů může souviset se
-strukturou náhodných grafů a není sama o sobě dokladem sledování
-trasy. Měření používá jeden seed vah a omezený trénovací rozpočet.
-Kompletní běh 1 000 epoch nebyl spuštěn.
+Trénovací ztráta mezi první a poslední epochou výrazně klesla,
+zatímco validační ztráta po svém minimu začala růst. Při konečných
+vahách měly na validaci oba modely správně všech deset vzorků
+setosa a po devíti vzorcích ze zbývajících dvou tříd.
+Rozpor mezi vývojem ztrát odpovídá přeučení nebo příliš
+sebevědomým chybným predikcím. Minima validační ztráty slouží
+k interpretaci průběhu. Referenční výsledky jsou z poslední epochy.
 
 ## Závěr
 
-Ablace izoluje sdílení parametrů při shodné hloubce a shodných
-hustých výpočtech. Rekurzivní jádro zmenšilo model o 24 768
-FP32 parametrů. Testy potvrzují gradienty i schopnost obou sítí
-přeučit se na fixní sadě. Krátké běhy se samostatnými grafy
-potvrdily řešení případu bez přechodu. Výhoda ve schopnosti
-řešit nenulové přechody nebo v rychlosti z těchto běhů určena není.
+Rekurzivní síť dosáhla při tomto rozdělení stejné validační i
+testovací přesnosti a měla o 70,62 % méně parametrů. Její konečná
+křížová entropie byla nižší. Malá testovací sada, jeden seed
+inicializace a jediné měření časů omezují zobecnění těchto výsledků
+na jiná rozdělení a hodnocení výkonu.
 
 ## Slovník pojmů
 
 | Pojem | Význam v experimentu |
 |---|---|
-| Ablace | Párové srovnání, kde je měněným architektonickým faktorem sdílení parametrů jádra. |
-| Pointer chasing | Opakovaná volba následníka aktuálního uzlu v zadaném grafu. |
+| Ablace | Párové srovnání, kde se mění sdílení parametrů jádra. |
+| Stratifikace | Zachování počtů tří druhů v jednotlivých množinách. |
+| Standardizace | Odečtení trénovacího průměru a dělení trénovací směrodatnou odchylkou. |
 | Kodér | Hustá vrstva, která vytvoří neměnný vstup $h_0$ všech kroků jádra. |
-| Sdílená vrstva | Jedna sada vah a posunů použitá při každém kroku rekurzivního jádra. |
-| Logit | Výstup dekodéru před softmaxem, jedna hodnota na uzel. |
-| Softmax | Převod logitů na rozdělení pravděpodobností koncového uzlu. |
-| Křížová entropie | Záporný logaritmus pravděpodobnosti skutečného cíle. |
-| Rejection sampling | Odmítnutí části náhodných hodnot, aby měly všechny přípustné počty přechodů stejnou pravděpodobnost. |
+| Sdílená vrstva | Jedna sada vah a posunů používaná opakovaně. |
+| Logit | Výstup dekodéru před softmaxem, jedna hodnota na druh. |
+| Softmax | Převod logitů na rozdělení pravděpodobností druhů. |
+| Křížová entropie | Záporný přirozený logaritmus pravděpodobnosti správné třídy. |
+| Adam | Aktualizace využívající průměrný gradient dávky a odhady jeho momentů. |
 | Centrální diference | Odhad derivace porovnáním ztrát při stejně velké kladné a záporné perturbaci. |
-| Adam | Aktualizace využívající průměrný gradient dávky a odhady jeho prvního a druhého momentu. |
-| Akumulace součinu | Násobení váhy a vstupu či odchylky se součtem do výstupní hodnoty. |
-| Rezidentní paměť | Část paměti procesu v RAM, jejíž špičku při trénování hlásí Linux. |
+| Rezidentní paměť | Část paměti procesu v RAM, jejíž špičku hlásí Linux. |

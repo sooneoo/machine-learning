@@ -1,37 +1,60 @@
 /** @file dataset.h
- *  @brief Allocation-free generation of labeled pointer-chasing records.
+ *  @brief Allocation-free Iris loading, stratification and batching order.
  */
 #ifndef DATASET_DATASET_H
 #define DATASET_DATASET_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 enum {
-    NN_NODES = 16,
-    NN_INPUT_COUNT = NN_NODES * NN_NODES + NN_NODES + 1,
-    NN_MAX_HOPS = 16
+    NN_INPUT_COUNT = 4,
+    NN_CLASSES = 3,
+    IRIS_TRAIN_COUNT = 90,
+    IRIS_VALIDATION_COUNT = 30,
+    IRIS_TEST_COUNT = 30,
+    IRIS_COUNT = 150
 };
 
-/** @brief Encoded graph, start and hop count, with a one-hot target. */
+#define IRIS_DEFAULT_PATH ".cache/data/iris.data"
+
+/** @brief Standardized features and one-hot Iris species. */
 typedef struct {
-    float X[NN_INPUT_COUNT]; /**< Row-major edges, start, then scaled hops. */
-    float Y[NN_NODES];      /**< One-hot destination after all hops. */
+    float X[NN_INPUT_COUNT];
+    float Y[NN_CLASSES];
 } Dataset_Record;
 
-/** @brief Generator initialized by setting rng_state to the chosen seed. */
+/** @brief Owned records in split order and an independent train permutation. */
 typedef struct {
-    uint64_t rng_state;    /**< Private random stream for this instance. */
-    unsigned int min_hops; /**< Inclusive minimum hop count. */
-    unsigned int max_hops; /**< Inclusive maximum, at most NN_MAX_HOPS. */
-    Dataset_Record record; /**< Storage overwritten by each draw. */
+    Dataset_Record records[IRIS_COUNT];
+    size_t source_row[IRIS_COUNT]; /**< Zero-based row among nonempty lines. */
+    size_t order[IRIS_TRAIN_COUNT];
+    size_t cursor;
+    uint64_t shuffle_state;
+    float mean[NN_INPUT_COUNT];
+    float deviation[NN_INPUT_COUNT];
 } Dataset;
 
 /**
- * @brief Generate and label one record in the caller's dataset.
- * @param self Live dataset with an initialized random state.
- * @return Borrowed address of self->record. Contents last until the next draw
- *         from self, and the address is valid only while self is live.
+ * @brief Load UCI Iris, create stratified splits and standardize all records.
+ * @param self Writable caller storage. Discard its contents on failure.
+ * @param path UCI iris.data file.
+ * @param split_seed Fixed seed for the class-stratified split.
+ * @param shuffle_seed Independent initial state for epoch permutations.
+ * @return True on success, false on I/O errors or malformed data.
  */
-Dataset_Record *dataset_record(Dataset *self);
+bool dataset_load(Dataset *self, const char *path, uint64_t split_seed,
+        uint64_t shuffle_seed);
+
+/** @brief Start a new epoch in a reproducibly shuffled order. */
+void dataset_shuffle(Dataset *self);
+
+/**
+ * @brief Borrow the next training record without changing stored data.
+ * @param self Live dataset with at least one unconsumed training record.
+ * @return Record owned by self, valid until the dataset is reloaded or dies.
+ */
+const Dataset_Record *dataset_record(Dataset *self);
 
 #endif

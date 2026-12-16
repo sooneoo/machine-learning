@@ -1,31 +1,33 @@
-# 004-recursive-nn · E01
+# 004-recursive-nn · E01 Iris
 
-Ablace sdílení parametrů čtyřkrokového jádra na úloze *pointer chasing*.
-[Specifikace](spec/specifikace-recursive-nn.md) popisuje matematiku,
-implementaci, ověření a výsledky.
+Srovnání dopředné sítě s nezávislými vrstvami a sítě se sdílenou vrstvou.
+[Specifikace](spec/specifikace-recursive-nn.md) popisuje matematiku i výsledky.
 
-Z adresáře projektu na Linuxu x86-64 spusťte:
+Lokální vstup je původní soubor `iris.data` z
+[UCI Iris](https://archive.ics.uci.edu/dataset/53/iris). Pokud v pracovní
+kopii chybí, připravte ho jednorázově z adresáře projektu.
+
+```sh
+mkdir -p .cache/data
+curl -fL https://archive.ics.uci.edu/ml/machine-learning-databases/iris/iris.data -o .cache/data/iris.data
+printf '%s\n' '6f608b71a7317216319b4d27b4d9bc84e6abd734eda7872b71a458569e2656c0  .cache/data/iris.data' | sha256sum --check
+```
+
+Sestavení, testy a běh na Linuxu x86-64 pak probíhají offline.
 
 ```sh
 make PLATFORM=linux_x86_64 build test
 make PLATFORM=linux_x86_64 CACHE=.cache/linux_x86_64/k1 EXTRA_CPPFLAGS=-DNN_DEPTH=1 test
+make forward
+make recursive
 ```
 
-Krátký běh D07 pro ověření obou variant:
+Výchozí trénování má 1 000 epoch, dávku 16 a rychlost učení 0,001.
+Rozpočet lze upravit například pomocí
+`make forward ARGS='--epochs 100 --batch 16 --lr 0.001'`.
+Volba `--data PATH` určuje vstupní soubor. Testy používají výchozí cestu.
+Pro změnu šířky a hloubky použijte `EXTRA_CPPFLAGS='-DNN_WIDTH=16 -DNN_DEPTH=4'`
+se samostatným `CACHE` uvnitř `.cache/linux_x86_64/`.
 
-```sh
-make exec ARGS='--epochs 6 --lr 0.001 --min-hops 0 --max-hops 16'
-```
-
-Příkazy pro plný experiment s 1 000 epochami:
-
-```sh
-make forward ARGS='--lr 0.0001'
-make recursive ARGS='--lr 0.0001'
-```
-
-Rychlost učení lze přepnout na `--lr 0.001`. Rozsah přechodů přijímají
-`--min-hops` a `--max-hops`. Stejné meze vyberou pevný počet přechodů.
-Standardní výstup obsahuje průběžné a souhrnné řádky CSV. Cíle Make
-ukládají vybrané mezistavy do `.cache/linux_x86_64/forward-trace.csv`
-a `.cache/linux_x86_64/recursive-trace.csv`.
+Standardní výstup obsahuje konfiguraci, průběžné ztráty, měření a
+výsledky v CSV. Cíle Make ukládají mezistavy do `.cache/linux_x86_64/`.

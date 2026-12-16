@@ -18,29 +18,25 @@
 
 enum {
     EPOCHS = 1000,
-    EPOCH_RECORDS = 4096,
-    BATCH = 64,
-    VALIDATION_RECORDS = 4096,
+    BATCH = 16,
     BENCH_INPUTS = 128,
     BENCH_PASSES = 24,
     BENCH_REPEATS = 7,
-    TRACE_EXAMPLES_PER_HOP = 4
+    TRACE_EXAMPLES_PER_CLASS = 4
 };
 static const uint64_t model_seed = UINT64_C(42);
-static const uint64_t training_seed = UINT64_C(0xa6c172e34b592d08);
-static const uint64_t validation_seed = UINT64_C(0xcd59b7248a10f63e);
-static const uint64_t test_seed = UINT64_C(0xfe29d876e445c1af);
+static const uint64_t split_seed = UINT64_C(51);
+static const uint64_t shuffle_seed = UINT64_C(0xa6c172e34b592d08);
 
 typedef struct {
     size_t epochs;
     float rate;
-    unsigned int min_hops;
-    unsigned int max_hops;
+    size_t batch;
+    const char *path;
 } Configuration;
 
 _Static_assert(sizeof(float) == 4 && FLT_MANT_DIG == 24
         && FLT_MAX_EXP == 128, "Models require binary32");
-_Static_assert(EPOCH_RECORDS % BATCH == 0, "Epoch must end at batch boundary");
 _Static_assert(BENCH_REPEATS % 2 == 1, "Use an odd number of timing repeats");
 
 typedef enum { FORWARD, RECURSIVE } Variant;
@@ -58,6 +54,7 @@ typedef union {
 typedef struct {
     Variant variant;
     Configuration config;
+    Dataset *dataset;
     const FF_Network *forward;
     const R_Network *recursive;
 } Experiment;
@@ -68,30 +65,21 @@ typedef struct {
 } Evaluation;
 
 typedef struct {
-    double loss[NN_MAX_HOPS + 1][NN_STEPS + 1];
-    size_t correct[NN_MAX_HOPS + 1][NN_STEPS + 1];
-    size_t saturated[NN_MAX_HOPS + 1][NN_STEPS + 1];
-    size_t predictions[NN_NODES];
-    size_t count[NN_MAX_HOPS + 1];
+    double loss[NN_CLASSES][NN_STEPS + 1];
+    size_t correct[NN_CLASSES][NN_STEPS + 1];
+    size_t saturated[NN_CLASSES][NN_STEPS + 1];
+    size_t predictions[NN_CLASSES];
+    size_t count[NN_CLASSES];
 } Diagnostic;
 
-static Dataset dataset_for(const Experiment *experiment, uint64_t seed) {
-    return (Dataset){
-        .rng_state = seed,
-        .min_hops = experiment->config.min_hops,
-        .max_hops = experiment->config.max_hops
-    };
-}
-
-
-static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
-        size_t count);
+static Evaluation evaluate(const Experiment *experiment,
+        const Dataset_Record *records, size_t count);
 
 
 /** @brief Train one variant and stream epoch loss and elapsed time. */
 static bool measure_learning(const Experiment *experiment, Training *training,
         double *elapsed) {
-    Dataset dataset = dataset_for(experiment, training_seed);
+    Dataset *dataset = experiment->dataset;
     double seconds = 0.0;
 
     for (size_t epoch = 0; epoch < experiment->config.epochs; epoch++) {
@@ -102,12 +90,17 @@ static bool measure_learning(const Experiment *experiment, Training *training,
             return false;
         }
 
-        for (size_t offset = 0; offset < EPOCH_RECORDS; offset += BATCH) {
+        dataset_shuffle(dataset);
+
+        for (size_t offset = 0; offset < IRIS_TRAIN_COUNT;) {
+            size_t remaining = IRIS_TRAIN_COUNT - offset;
+            size_t count = remaining < experiment->config.batch
+                    ? remaining : experiment->config.batch;
             double batch_loss;
 
             if (experiment->variant == FORWARD) {
                 FF_Optimizer *optimizer = &training->forward;
-                batch_loss = ff_optimizer_backward(optimizer, &dataset, BATCH);
+                batch_loss = ff_optimizer_backward(optimizer, dataset, count);
 
                 if (!isfinite(batch_loss)) {
                     return false;
@@ -116,7 +109,7 @@ static bool measure_learning(const Experiment *experiment, Training *training,
                 ff_optimizer_update(optimizer, experiment->config.rate);
             } else {
                 R_Optimizer *optimizer = &training->recursive;
-                batch_loss = r_optimizer_backward(optimizer, &dataset, BATCH);
+                batch_loss = r_optimizer_backward(optimizer, dataset, count);
 
                 if (!isfinite(batch_loss)) {
                     return false;
@@ -125,7 +118,8 @@ static bool measure_learning(const Experiment *experiment, Training *training,
                 r_optimizer_update(optimizer, experiment->config.rate);
             }
 
-            loss += batch_loss;
+            loss += batch_loss * (double)count;
+            offset += count;
         }
 
         double end;
@@ -135,14 +129,14 @@ static bool measure_learning(const Experiment *experiment, Training *training,
         }
 
         seconds += end - start;
-        double mean_loss = loss / (EPOCH_RECORDS / BATCH);
+        double mean_loss = loss / IRIS_TRAIN_COUNT;
 
-        Evaluation validation = evaluate(experiment, validation_seed,
-                VALIDATION_RECORDS);
+        Evaluation validation = evaluate(experiment,
+                dataset->records + IRIS_TRAIN_COUNT, IRIS_VALIDATION_COUNT);
 
         if (!isfinite(validation.loss)
                 || printf("%zu,%zu,%.9f,%.9f,%.9f,%.9f\n", epoch + 1,
-                        (epoch + 1) * EPOCH_RECORDS, seconds, mean_loss,
+                        (epoch + 1) * IRIS_TRAIN_COUNT, seconds, mean_loss,
                         validation.loss, validation.accuracy) < 0
                 || fflush(stdout) == EOF) {
             return false;
@@ -182,17 +176,16 @@ static size_t measure_parameters(const Experiment *experiment) {
 }
 
 
-/** @brief Evaluate a replayable data stream with fixed, trained parameters. */
-static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
-        size_t count) {
-    Dataset dataset = dataset_for(experiment, seed);
+/** @brief Evaluate a fixed dataset split with fixed, trained parameters. */
+static Evaluation evaluate(const Experiment *experiment,
+        const Dataset_Record *records, size_t count) {
     double loss = 0.0;
     size_t correct = 0;
 
     for (size_t i = 0; i < count; i++) {
-        float logits[NN_NODES];
-        float delta[NN_NODES];
-        const Dataset_Record *record = dataset_record(&dataset);
+        float logits[NN_CLASSES];
+        float delta[NN_CLASSES];
+        const Dataset_Record *record = &records[i];
 
         if (experiment->variant == FORWARD) {
             ff_network_logits(experiment->forward, record->X,
@@ -213,29 +206,30 @@ static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
 }
 
 
-/** @brief Replay the exact stream previously consumed during training. */
+/** @brief Evaluate each standardized training record once. */
 static Evaluation measure_training_loss(const Experiment *experiment) {
-    return evaluate(experiment, training_seed,
-            experiment->config.epochs * EPOCH_RECORDS);
+    return evaluate(experiment, experiment->dataset->records, IRIS_TRAIN_COUNT);
 }
 
 
 /** @brief Evaluate the fixed validation stream with the final parameters. */
 static Evaluation measure_validation_loss(const Experiment *experiment) {
-    return evaluate(experiment, validation_seed, VALIDATION_RECORDS);
+    return evaluate(experiment, experiment->dataset->records + IRIS_TRAIN_COUNT,
+            IRIS_VALIDATION_COUNT);
 }
 
 
 /** @brief Time warmed, single-sample inference on pre-encoded inputs. */
 static bool measure_inference(const Experiment *experiment,
-        double *microseconds) {
+        double *microseconds, double *mean_us) {
     float inputs[BENCH_INPUTS][NN_INPUT_COUNT];
     double samples[BENCH_REPEATS];
-    Dataset dataset = dataset_for(experiment, validation_seed);
+    const Dataset_Record *records = experiment->dataset->records
+            + IRIS_TRAIN_COUNT;
     double checksum = 0.0;
 
     for (size_t i = 0; i < BENCH_INPUTS; i++) {
-        const Dataset_Record *record = dataset_record(&dataset);
+        const Dataset_Record *record = &records[i % IRIS_VALIDATION_COUNT];
         memcpy(inputs[i], record->X, sizeof(inputs[i]));
     }
 
@@ -252,9 +246,9 @@ static bool measure_inference(const Experiment *experiment,
 
             for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
                 for (size_t i = 0; i < BENCH_INPUTS; i++) {
-                    float probabilities[NN_NODES];
+                    float probabilities[NN_CLASSES];
                     ff_network_forward(network, inputs[i], probabilities);
-                    checksum += probabilities[(i + pass) % NN_NODES];
+                    checksum += probabilities[(i + pass) % NN_CLASSES];
                 }
             }
         } else {
@@ -262,9 +256,9 @@ static bool measure_inference(const Experiment *experiment,
 
             for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
                 for (size_t i = 0; i < BENCH_INPUTS; i++) {
-                    float probabilities[NN_NODES];
+                    float probabilities[NN_CLASSES];
                     r_network_forward(network, inputs[i], probabilities);
-                    checksum += probabilities[(i + pass) % NN_NODES];
+                    checksum += probabilities[(i + pass) % NN_CLASSES];
                 }
             }
         }
@@ -298,42 +292,39 @@ static bool measure_inference(const Experiment *experiment,
         samples[j] = value;
     }
 
+    double total = 0.0;
+
+    for (size_t i = 0; i < BENCH_REPEATS; i++) {
+        total += samples[i];
+    }
+
     *microseconds = samples[BENCH_REPEATS / 2];
+    *mean_us = total / BENCH_REPEATS;
     return true;
 }
 
 
-/** @brief Write one trace row, including reference path and raw activations. */
-static void write_trace_row(FILE *file, size_t index, size_t hops,
-        size_t step, const Dataset_Record *record, const NN_Trace *trace,
-        const float logits[NN_NODES], const float probabilities[NN_NODES],
+/** @brief Write a standardized Iris record and its decoded inner state. */
+static void write_trace_row(FILE *file, size_t index, size_t step,
+        const Dataset_Record *record, const NN_Trace *trace,
+        const float logits[NN_CLASSES], const float probabilities[NN_CLASSES],
         float loss) {
-    size_t start = nn_argmax(record->X + NN_NODES * NN_NODES);
-    size_t node = start;
-    fprintf(file, "%zu,%zu,%zu,%zu,%zu,%.9g,", index, hops, step, start,
+    fprintf(file, "%zu,%zu,%zu,%.9g,", index, step,
             nn_argmax(record->Y), loss);
 
-    for (size_t i = 0; i < NN_NODES; i++) {
-        fprintf(file, "%s%zu", i == 0 ? "" : " ",
-                nn_argmax(record->X + i * NN_NODES));
-    }
-
-    fprintf(file, ",%zu", start);
-
-    for (size_t i = 0; i < hops; i++) {
-        node = nn_argmax(record->X + node * NN_NODES);
-        fprintf(file, " %zu", node);
+    for (size_t i = 0; i < NN_INPUT_COUNT; i++) {
+        fprintf(file, "%s%.9g", i == 0 ? "" : " ", record->X[i]);
     }
 
     for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
         fprintf(file, "%c%.9g", i == 0 ? ',' : ' ', trace->state[step][i]);
     }
 
-    for (size_t i = 0; i < NN_NODES; i++) {
+    for (size_t i = 0; i < NN_CLASSES; i++) {
         fprintf(file, "%c%.9g", i == 0 ? ',' : ' ', logits[i]);
     }
 
-    for (size_t i = 0; i < NN_NODES; i++) {
+    for (size_t i = 0; i < NN_CLASSES; i++) {
         fprintf(file, "%c%.9g", i == 0 ? ',' : ' ', probabilities[i]);
     }
 
@@ -343,19 +334,19 @@ static void write_trace_row(FILE *file, size_t index, size_t hops,
 
 /** @brief Analyze intermediate decodes using frozen weights and validation. */
 static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
-    Dataset dataset = dataset_for(experiment, validation_seed);
+    const Dataset_Record *records = experiment->dataset->records
+            + IRIS_TRAIN_COUNT;
     Diagnostic summary = {0};
 
     if (trace_file != NULL) {
-        fputs("sample,hops,step,start,target,loss,successors,path,state,"
+        fputs("source_row,step,target,loss,features,state,"
                 "logits,probabilities\n", trace_file);
     }
 
-    for (size_t i = 0; i < VALIDATION_RECORDS; i++) {
+    for (size_t i = 0; i < IRIS_VALIDATION_COUNT; i++) {
         NN_Trace trace;
-        const Dataset_Record *record = dataset_record(&dataset);
-        size_t hops = (size_t)(record->X[NN_INPUT_COUNT - 1] * NN_MAX_HOPS);
-        size_t group = hops;
+        const Dataset_Record *record = &records[i];
+        size_t group = nn_argmax(record->Y);
 
         if (experiment->variant == FORWARD) {
             ff_network_trace(experiment->forward, record->X,
@@ -366,8 +357,8 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
         }
 
         for (size_t step = 0; step <= NN_STEPS; step++) {
-            float logits[NN_NODES];
-            float probabilities[NN_NODES];
+            float logits[NN_CLASSES];
+            float probabilities[NN_CLASSES];
             float maximum;
 
             if (step == NN_STEPS) {
@@ -402,8 +393,10 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
             }
 
             if (trace_file != NULL
-                    && summary.count[group] < TRACE_EXAMPLES_PER_HOP) {
-                write_trace_row(trace_file, i, hops, step, record, &trace,
+                    && summary.count[group] < TRACE_EXAMPLES_PER_CLASS) {
+                size_t source = experiment->dataset->source_row[
+                        IRIS_TRAIN_COUNT + i];
+                write_trace_row(trace_file, source, step, record, &trace,
                         logits, probabilities, loss);
             }
         }
@@ -411,9 +404,9 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
         summary.count[group]++;
     }
 
-    puts("decode,hops,step,samples,loss,accuracy,saturated_fraction");
+    puts("decode,class,step,samples,loss,accuracy,saturated_fraction");
 
-    for (size_t group = 0; group <= NN_MAX_HOPS; group++) {
+    for (size_t group = 0; group < NN_CLASSES; group++) {
         const double count = (double)summary.count[group];
 
         if (count > 0) {
@@ -427,10 +420,10 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
         }
     }
 
-    puts("predicted_node,node,count");
+    puts("predicted_class,class,count");
 
-    for (size_t node = 0; node < NN_NODES; node++) {
-        printf("predicted_node,%zu,%zu\n", node, summary.predictions[node]);
+    for (size_t node = 0; node < NN_CLASSES; node++) {
+        printf("predicted_class,%zu,%zu\n", node, summary.predictions[node]);
     }
 
     return trace_file == NULL || !ferror(trace_file);
@@ -470,24 +463,34 @@ static bool train(Experiment *experiment, Model *model, double *seconds,
 /** @brief Run the selected model with evaluation outside training. */
 static int run_experiment(Variant variant, Configuration config,
         const char *trace_path) {
-    Experiment experiment = {.variant = variant, .config = config};
+    Dataset dataset;
+
+    if (!dataset_load(&dataset, config.path, split_seed, shuffle_seed)) {
+        fprintf(stderr, "Cannot load a complete Iris dataset from %s.\n",
+                config.path);
+        return EXIT_FAILURE;
+    }
+
+    Experiment experiment = {
+        .variant = variant, .config = config, .dataset = &dataset
+    };
     Model model;
     double peak_memory;
     double inference_time;
+    double inference_mean;
     double training_seconds;
 
     if (printf("model,%s\n", variant == FORWARD ? "forward" : "recursive") < 0
-            || printf("config,epochs,%zu,lr,%.9g,min_hops,%u,max_hops,%u,"
-                    "normalizer,%d,nodes,%d,input,%d,hidden,%d,steps,%d,"
-                    "batch,%d,epoch_records,%d,validation_records,%d,"
-                    "test_records,%d,fp_bits,%d\n", config.epochs,
-                    config.rate, config.min_hops, config.max_hops, NN_MAX_HOPS,
-                    NN_NODES, NN_INPUT_COUNT, NN_HIDDEN_COUNT, NN_STEPS,
-                    BATCH, EPOCH_RECORDS, VALIDATION_RECORDS,
-                    VALIDATION_RECORDS, 32) < 0
-            || printf("seeds,model,%" PRIu64 ",training,%" PRIu64
-                    ",validation,%" PRIu64 ",test,%" PRIu64 "\n",
-                    model_seed, training_seed, validation_seed, test_seed) < 0
+            || printf("config,epochs,%zu,lr,%.9g,input,%d,hidden,%d,"
+                    "classes,%d,steps,%d,batch,%zu,epoch_records,%d,"
+                    "validation_records,%d,test_records,%d,fp_bits,32\n",
+                    config.epochs, config.rate, NN_INPUT_COUNT,
+                    NN_HIDDEN_COUNT, NN_CLASSES, NN_STEPS, config.batch,
+                    IRIS_TRAIN_COUNT, IRIS_VALIDATION_COUNT,
+                    IRIS_TEST_COUNT) < 0
+            || printf("seeds,model,%" PRIu64 ",split,%" PRIu64
+                    ",shuffle,%" PRIu64 "\n",
+                    model_seed, split_seed, shuffle_seed) < 0
             || puts("method,tanh,softmax,cross_entropy,adam,0.9,0.999,1e-8")
                     == EOF
             || puts("epoch,samples,training_seconds,loss,validation_loss,"
@@ -502,11 +505,13 @@ static int run_experiment(Variant variant, Configuration config,
     Evaluation train = measure_training_loss(&experiment);
     Evaluation validation = measure_validation_loss(&experiment);
 
-    Evaluation test = evaluate(&experiment, test_seed, VALIDATION_RECORDS);
+    Evaluation test = evaluate(&experiment, dataset.records + IRIS_TRAIN_COUNT
+            + IRIS_VALIDATION_COUNT, IRIS_TEST_COUNT);
 
     if (!isfinite(train.loss) || !isfinite(validation.loss)
             || !isfinite(test.loss)
-            || !measure_inference(&experiment, &inference_time)) {
+            || !measure_inference(&experiment, &inference_time,
+                    &inference_mean)) {
         fputs("Final evaluation or inference timing failed.\n", stderr);
         return EXIT_FAILURE;
     }
@@ -514,9 +519,9 @@ static int run_experiment(Variant variant, Configuration config,
     const size_t parameters = measure_parameters(&experiment);
     const size_t macs = NN_HIDDEN_COUNT * NN_INPUT_COUNT
             + 2 * NN_STEPS * NN_HIDDEN_COUNT * NN_HIDDEN_COUNT
-            + NN_NODES * NN_HIDDEN_COUNT;
-    const size_t inference_activations = 3 * NN_HIDDEN_COUNT + 2 * NN_NODES;
-    const size_t samples = config.epochs * EPOCH_RECORDS;
+            + NN_CLASSES * NN_HIDDEN_COUNT;
+    const size_t inference_activations = 3 * NN_HIDDEN_COUNT + 2 * NN_CLASSES;
+    const size_t samples = config.epochs * IRIS_TRAIN_COUNT;
     printf("parameters,%zu\n", parameters);
     printf("parameter_bytes,%zu\ngradient_bytes,%zu\n",
             parameters * sizeof(float), parameters * sizeof(float));
@@ -524,21 +529,21 @@ static int run_experiment(Variant variant, Configuration config,
             2 * parameters * sizeof(float), 2 * sizeof(float) + sizeof(size_t));
     printf("training_trace_bytes,%zu\n", sizeof(NN_Trace));
     printf("training_backward_workspace_bytes,%zu\n",
-            (3 * NN_HIDDEN_COUNT + NN_NODES) * sizeof(float));
+            (3 * NN_HIDDEN_COUNT + NN_CLASSES) * sizeof(float));
     printf("inference_activation_bytes,%zu\n"
             "inference_model_workspace_bytes,%zu\n",
             inference_activations * sizeof(float),
             (parameters + inference_activations) * sizeof(float));
     const size_t backward_macs = NN_HIDDEN_COUNT * NN_INPUT_COUNT
             + 4 * NN_STEPS * NN_HIDDEN_COUNT * NN_HIDDEN_COUNT
-            + 2 * NN_NODES * NN_HIDDEN_COUNT;
+            + 2 * NN_CLASSES * NN_HIDDEN_COUNT;
     printf("backward_dense_macs,%zu\n", backward_macs);
     printf("forward_macs,%zu\nforward_tanh,%d\nforward_exp,%d\n",
-            macs, (NN_STEPS + 1) * NN_HIDDEN_COUNT, NN_NODES);
+            macs, (NN_STEPS + 1) * NN_HIDDEN_COUNT, NN_CLASSES);
     printf("forward_softmax_subtractions,%d\nforward_softmax_additions,%d\n"
             "forward_softmax_divisions,1\nforward_softmax_multiplications,%d\n"
-            "forward_softmax_comparisons,%d\n", NN_NODES, NN_NODES,
-            NN_NODES, NN_NODES - 1);
+            "forward_softmax_comparisons,%d\n", NN_CLASSES, NN_CLASSES,
+            NN_CLASSES, NN_CLASSES - 1);
     printf("training_seconds,%.9f\ntraining_samples_per_second,%.6f\n",
             training_seconds, (double)samples / training_seconds);
     printf("test_loss,%.9f\ntest_accuracy,%.9f\n", test.loss, test.accuracy);
@@ -547,6 +552,7 @@ static int run_experiment(Variant variant, Configuration config,
             train.loss, train.accuracy);
     printf("validation_loss,%.9f\nvalidation_accuracy,%.9f\n",
             validation.loss, validation.accuracy);
+    printf("inference_mean_us,%.6f\n", inference_mean);
     printf("inference_us,%.6f\ninference_samples_per_second,%.6f\n",
             inference_time, 1e6 / inference_time);
 
@@ -601,8 +607,8 @@ static bool parse_size(const char *text, size_t limit, size_t *value) {
 
 
 int main(int argc, char **argv) {
-    Configuration config = {.epochs = EPOCHS, .rate = 0.0001f,
-        .max_hops = NN_MAX_HOPS};
+    Configuration config = {.epochs = EPOCHS, .rate = 0.001f,
+        .batch = BATCH, .path = IRIS_DEFAULT_PATH};
     const char *trace_path = NULL;
     Variant variant;
 
@@ -625,12 +631,11 @@ int main(int argc, char **argv) {
 
         const char *option = argv[i];
         const char *value = argv[i + 1];
-        size_t number;
 
         if (strcmp(option, "--trace") == 0) {
             trace_path = value;
         } else if (strcmp(option, "--epochs") == 0) {
-            if (!parse_size(value, SIZE_MAX / EPOCH_RECORDS, &config.epochs)
+            if (!parse_size(value, SIZE_MAX / IRIS_TRAIN_COUNT, &config.epochs)
                     || config.epochs == 0) {
                 goto usage;
             }
@@ -643,29 +648,23 @@ int main(int argc, char **argv) {
                     || !isfinite(config.rate) || config.rate <= 0.0f) {
                 goto usage;
             }
-        } else if (strcmp(option, "--min-hops") == 0
-                || strcmp(option, "--max-hops") == 0) {
-            if (!parse_size(value, NN_MAX_HOPS, &number)) {
+        } else if (strcmp(option, "--batch") == 0) {
+            if (!parse_size(value, IRIS_TRAIN_COUNT, &config.batch)
+                    || config.batch == 0) {
                 goto usage;
             }
-
-            if (strcmp(option, "--min-hops") == 0) {
-                config.min_hops = (unsigned int)number;
-            } else {
-                config.max_hops = (unsigned int)number;
-            }
+        } else if (strcmp(option, "--data") == 0) {
+            config.path = value;
         } else {
             goto usage;
         }
     }
 
-    if (config.min_hops <= config.max_hops) {
-        return variant == FORWARD ? run_forward(config, trace_path)
-                : run_recursive(config, trace_path);
-    }
+    return variant == FORWARD ? run_forward(config, trace_path)
+            : run_recursive(config, trace_path);
 
 usage:
     fprintf(stderr, "Usage: %s --forward|--recursive [--epochs N] [--lr RATE] "
-            "[--min-hops N] [--max-hops N] [--trace PATH]\n", argv[0]);
+            "[--batch N] [--data PATH] [--trace PATH]\n", argv[0]);
     return EXIT_FAILURE;
 }

@@ -69,10 +69,10 @@ static inline void nn_conditioned(const float *w, const float *u,
 
 
 /** @brief Return the largest component; ties retain the first index. */
-static inline size_t nn_argmax(const float vector[NN_NODES]) {
+static inline size_t nn_argmax(const float vector[NN_CLASSES]) {
     size_t index = 0;
 
-    for (size_t j = 1; j < NN_NODES; j++) {
+    for (size_t j = 1; j < NN_CLASSES; j++) {
         if (vector[j] > vector[index]) {
             index = j;
         }
@@ -89,19 +89,19 @@ static inline size_t nn_argmax(const float vector[NN_NODES]) {
  * @param maximum Output location for the maximum logit.
  * @return Sum of exponentials after the maximum is subtracted.
  */
-static inline float nn_softmax(const float logits[NN_NODES],
-        float probabilities[NN_NODES], float *maximum) {
+static inline float nn_softmax(const float logits[NN_CLASSES],
+        float probabilities[NN_CLASSES], float *maximum) {
     *maximum = logits[nn_argmax(logits)];
     float sum = 0.0f;
 
-    for (size_t j = 0; j < NN_NODES; j++) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
         probabilities[j] = expf(logits[j] - *maximum);
         sum += probabilities[j];
     }
 
     const float inverse = 1.0f / sum;
 
-    for (size_t j = 0; j < NN_NODES; j++) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
         probabilities[j] *= inverse;
     }
 
@@ -110,12 +110,12 @@ static inline float nn_softmax(const float logits[NN_NODES],
 
 
 /** @brief Score a one-hot target from logits and write its derivative. */
-static inline float nn_loss(const float logits[NN_NODES],
-        const float target[NN_NODES], float delta[NN_NODES]) {
+static inline float nn_loss(const float logits[NN_CLASSES],
+        const float target[NN_CLASSES], float delta[NN_CLASSES]) {
     float maximum;
     float sum = nn_softmax(logits, delta, &maximum);
 
-    for (size_t j = 0; j < NN_NODES; j++) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
         delta[j] -= target[j];
     }
 
