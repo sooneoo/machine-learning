@@ -11,6 +11,7 @@ include config/$(PLATFORM).mk
 exec: build
 	$(BIN_OUTPUT) --forward --trace "$(CACHE)/forward-trace.csv" $(ARGS)
 	$(BIN_OUTPUT) --bezier --trace "$(CACHE)/bezier-trace.csv" $(ARGS)
+	$(BIN_OUTPUT) --pbn --trace "$(CACHE)/pbn-trace.csv" $(ARGS)
 
 test: $(TEST_OUTPUT)
 	$(TEST_OUTPUT)

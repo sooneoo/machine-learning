@@ -3,7 +3,7 @@
 Experiment E02 porovnává konvenční dopřednou síť a dopřednou síť
 s trénovatelnými kubickými Bézierovými aktivacemi na klasifikaci Iris.
 [Česká specifikace s výsledky a grafy](spec/specifikace-bnn.md).
-[Návrh rozšíření E02.1 o čistý Bézierův neuron](spec/specifikace-pbn.md).
+[Specifikace rozšíření E02.1 o čistý Bézierův neuron](spec/specifikace-pbn.md).
 
 ## Sestavení a spuštění
 
@@ -22,10 +22,12 @@ make exec ARGS="--epochs 1000 --seed 42"
 .cache/linux_x86_64/release/bezier_nn --bezier --batch 16 --lr 0.001
 ```
 
-`make exec` spustí FF a BNN v oddělených procesech kvůli měření špičky
-paměti. Spustitelný soubor přijímá `--forward` nebo `--bezier`.
-Volby `--coefficients`, `--activations` a `--diagnostic-interval`
-řídí diagnostiku BNN. Volba `--test-selected` vyhodnotí také testovací
+`make exec` spustí všechny tři architektury v oddělených procesech kvůli
+měření špičky paměti. Spustitelný soubor přijímá `--forward`, `--bezier`
+nebo `--pbn`. Volby `--coefficients`, `--activations` a
+`--diagnostic-interval` řídí diagnostiku obou Bézierových sítí.
+U PBN lze zvolit `--stability` pro záznam norem gradientů a
+`--mild-cubic` pro doplňkovou inicializaci. Volba `--test-selected` vyhodnotí také testovací
 množinu a je určena pro konfigurace vybrané podle validace.
 Šířka a hloubka se nastavují při kompilaci s oddělenou cestou sestavení.
 
@@ -47,3 +49,16 @@ Souhrny obsahují `runs.csv` a `summary.csv`, průběhy
 `training-trace.csv`, rozpočty `parameter-efficiency.csv`, minima
 `minimum-configurations.csv` a vybrané výsledky `selected-test.csv`.
 Druhý příkaz obnoví grafy ze změřených CSV.
+
+
+## Opakování rozšíření E02.1
+
+```sh
+python3 scripts/run-e021.py
+python3 scripts/plot-e021.py
+```
+
+E02.1 ukládá výsledky do `005-BNN/.cache/linux_x86_64/e02.1/`.
+Příkaz znovu změří obě reference, ověří jejich shodu s archivem E02,
+pokud je dostupný, a doplní běhy PBN. Přepínač `--tests-only` ověří
+všech 20 topologií a záměrné numerické selhání.

@@ -15,6 +15,7 @@
 #include "hal/hal.h"
 #include "nn/detail/dense.h"
 #include "b/b_optimizer.h"
+#include "pbn/pbn_optimizer.h"
 
 enum {
     EPOCHS = 1000,
@@ -33,6 +34,8 @@ typedef struct {
     size_t batch;
     size_t model_seed;
     bool test_selected;
+    bool mild_cubic;
+    const char *stability_path;
     size_t diagnostic_interval;
     const char *coefficients_path;
     const char *activations_path;
@@ -43,16 +46,18 @@ _Static_assert(sizeof(float) == 4 && FLT_MANT_DIG == 24
         && FLT_MAX_EXP == 128, "Models require binary32");
 _Static_assert(BENCH_REPEATS % 2 == 1, "Use an odd number of timing repeats");
 
-typedef enum { FORWARD, BEZIER } Variant;
+typedef enum { FORWARD, BEZIER, PURE } Variant;
 
 typedef union {
     FF_Optimizer forward;
     B_Optimizer bezier;
+    PBN_Optimizer pure;
 } Training;
 
 typedef union {
     FF_Network forward;
     B_Network bezier;
+    PBN_Network pure;
 } Model;
 
 typedef struct {
@@ -61,6 +66,7 @@ typedef struct {
     Dataset *dataset;
     const FF_Network *forward;
     const B_Network *bezier;
+    const PBN_Network *pure;
 } Experiment;
 
 typedef struct {
@@ -74,13 +80,29 @@ typedef struct {
     double best_accuracy;
     size_t loss_epoch;
     size_t accuracy_epoch;
-    size_t reached[4];
-    double reached_seconds[4];
+    size_t reached[5];
+    double reached_seconds[5];
 } Scores;
 
-static const unsigned int thresholds[] = {80, 85, 90, 93};
+static const unsigned int thresholds[] = {80, 85, 90, 92, 93};
 
 #include "diagnostic.h"
+#include "pbn_diagnostic.h"
+
+static const char *const variant_name[] = {"forward", "bezier", "pbn"};
+static const char *const variant_method[] = {
+    "tanh", "cubic_bernstein", "pure_cubic_bernstein"
+};
+
+
+/** @brief Report the first invalid numerical state for this run. */
+static bool numerical_failure(size_t epoch, size_t batch, const char *reason) {
+    printf("numerical_failure,%zu,%zu,%s\n", epoch, batch, reason);
+    fprintf(stderr, "Numerical failure at epoch %zu, batch %zu: %s.\n",
+            epoch, batch, reason);
+    return false;
+}
+
 
 static Evaluation evaluate(const Experiment *experiment,
         const Dataset_Record *records, size_t count);
@@ -89,12 +111,18 @@ static Evaluation evaluate(const Experiment *experiment,
 /** @brief Train one variant and stream epoch loss and elapsed time. */
 static bool measure_learning(const Experiment *experiment, Training *training,
         double *elapsed, Scores *scores, FILE *coefficients,
-        FILE *activations) {
+        FILE *activations, FILE *stability) {
     Dataset *dataset = experiment->dataset;
     double seconds = 0.0;
 
-    if (!write_coefficients(experiment, coefficients, 0)
-            || !write_activations(experiment, activations, 0)) {
+    bool observed = experiment->variant == PURE
+            ? write_pbn_diagnostics(experiment, 0, coefficients, activations,
+                    stability)
+            : write_coefficients(experiment, coefficients, 0)
+                    && write_activations(experiment, activations, 0)
+                    && write_reference_norms(experiment, 0, stability);
+
+    if (!observed) {
         return false;
     }
 
@@ -125,7 +153,7 @@ static bool measure_learning(const Experiment *experiment, Training *training,
                 }
 
                 ff_optimizer_update(optimizer, experiment->config.rate);
-            } else {
+            } else if (experiment->variant == BEZIER) {
                 B_Optimizer *optimizer = &training->bezier;
                 batch_loss = b_optimizer_backward(optimizer, dataset, count);
 
@@ -136,6 +164,29 @@ static bool measure_learning(const Experiment *experiment, Training *training,
                 }
 
                 b_optimizer_update(optimizer, experiment->config.rate, false);
+            } else {
+                PBN_Optimizer *optimizer = &training->pure;
+                size_t batch = offset / experiment->config.batch + 1;
+                batch_loss = pbn_optimizer_backward(optimizer, dataset, count);
+
+                if (!isfinite(batch_loss)) {
+                    return numerical_failure(epoch + 1, batch,
+                            "nonfinite_train_state_or_loss");
+                }
+
+                if (!pbn_network_finite(&optimizer->gradient)) {
+                    return numerical_failure(epoch + 1, batch,
+                            "nonfinite_gradient");
+                }
+
+                pbn_optimizer_update(optimizer, experiment->config.rate);
+
+                if (!pbn_network_finite(&optimizer->model)
+                        || !pbn_network_finite(&optimizer->first)
+                        || !pbn_network_finite(&optimizer->second)) {
+                    return numerical_failure(epoch + 1, batch,
+                            "nonfinite_parameter_or_moment");
+                }
             }
 
             loss += batch_loss * (double)count;
@@ -160,8 +211,10 @@ static bool measure_learning(const Experiment *experiment, Training *training,
 
             if (experiment->variant == FORWARD) {
                 scores->checkpoint.forward = *experiment->forward;
-            } else {
+            } else if (experiment->variant == BEZIER) {
                 scores->checkpoint.bezier = *experiment->bezier;
+            } else {
+                scores->checkpoint.pure = *experiment->pure;
             }
         }
 
@@ -184,9 +237,7 @@ static bool measure_learning(const Experiment *experiment, Training *training,
         }
 
         if (!isfinite(validation.loss) || !model_finite(experiment)) {
-            fprintf(stderr, "Nonfinite validation or model in epoch %zu.\n",
-                    epoch + 1);
-            return false;
+            return numerical_failure(epoch + 1, 0, "nonfinite_validation");
         }
 
         if (printf("%zu,%zu,%.9f,%.9f,%.9f,%.9f\n", epoch + 1,
@@ -198,8 +249,16 @@ static bool measure_learning(const Experiment *experiment, Training *training,
 
         if ((epoch + 1) % experiment->config.diagnostic_interval == 0
                 || epoch + 1 == experiment->config.epochs) {
-            if (!write_coefficients(experiment, coefficients, epoch + 1)
-                    || !write_activations(experiment, activations, epoch + 1)) {
+            bool ok = experiment->variant == PURE
+                    ? write_pbn_diagnostics(experiment, epoch + 1, coefficients,
+                            activations, stability)
+                    : write_coefficients(experiment, coefficients, epoch + 1)
+                            && write_activations(experiment, activations,
+                                    epoch + 1)
+                            && write_reference_norms(experiment, epoch + 1,
+                                    stability);
+
+            if (!ok) {
                 return false;
             }
         }
@@ -218,8 +277,10 @@ static bool measure_training_memory(double *mebibytes) {
 
 /** @brief Select the exact packed tensor count for the live model. */
 static size_t measure_parameters(const Experiment *experiment) {
-    return (experiment->variant == FORWARD ? sizeof(FF_Network)
-            : sizeof(B_Network)) / sizeof(float);
+    const size_t model_bytes[] = {
+        sizeof(FF_Network), sizeof(B_Network), sizeof(PBN_Network)
+    };
+    return model_bytes[experiment->variant] / sizeof(float);
 }
 
 
@@ -237,9 +298,10 @@ static Evaluation evaluate(const Experiment *experiment,
         if (experiment->variant == FORWARD) {
             ff_network_logits(experiment->forward, record->X,
                     logits);
+        } else if (experiment->variant == BEZIER) {
+            b_network_logits(experiment->bezier, record->X, logits);
         } else {
-            b_network_logits(experiment->bezier, record->X,
-                    logits);
+            pbn_network_logits(experiment->pure, record->X, logits);
         }
 
         loss += nn_loss(logits, record->Y, delta);
@@ -298,13 +360,23 @@ static bool measure_inference(const Experiment *experiment,
                     checksum += probabilities[(i + pass) % NN_CLASSES];
                 }
             }
-        } else {
+        } else if (experiment->variant == BEZIER) {
             const B_Network *network = experiment->bezier;
 
             for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
                 for (size_t i = 0; i < BENCH_INPUTS; i++) {
                     float probabilities[NN_CLASSES];
                     b_network_forward(network, inputs[i], probabilities);
+                    checksum += probabilities[(i + pass) % NN_CLASSES];
+                }
+            }
+        } else {
+            const PBN_Network *network = experiment->pure;
+
+            for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
+                for (size_t i = 0; i < BENCH_INPUTS; i++) {
+                    float probabilities[NN_CLASSES];
+                    pbn_network_forward(network, inputs[i], probabilities);
                     checksum += probabilities[(i + pass) % NN_CLASSES];
                 }
             }
@@ -356,32 +428,44 @@ static bool train(Experiment *experiment, Model *model, double *seconds,
         double *peak_memory, Scores *scores) {
     Training training;
     FILE *coefficients = open_diagnostics(experiment->config.coefficients_path,
-            coefficient_header);
+            experiment->variant == PURE
+                    ? pbn_coefficient_header : coefficient_header);
     FILE *activations = open_diagnostics(experiment->config.activations_path,
-            activation_header);
+            experiment->variant == PURE
+                    ? pbn_activation_header : activation_header);
+    FILE *stability = open_diagnostics(experiment->config.stability_path,
+            pbn_stability_header);
 
     if ((experiment->config.coefficients_path != NULL && coefficients == NULL)
             || (experiment->config.activations_path != NULL
-                    && activations == NULL)) {
+                    && activations == NULL)
+            || (experiment->config.stability_path != NULL
+                    && stability == NULL)) {
         close_diagnostics(coefficients);
         close_diagnostics(activations);
+        close_diagnostics(stability);
         return false;
     }
 
     if (experiment->variant == FORWARD) {
         ff_optimizer_init(&training.forward, experiment->config.model_seed);
         experiment->forward = &training.forward.model;
-    } else {
+    } else if (experiment->variant == BEZIER) {
         b_optimizer_init(&training.bezier, experiment->config.model_seed);
         experiment->bezier = &training.bezier.model;
+    } else {
+        pbn_optimizer_init(&training.pure, experiment->config.model_seed,
+                experiment->config.mild_cubic);
+        experiment->pure = &training.pure.model;
     }
 
     bool trained = measure_learning(experiment, &training, seconds, scores,
-            coefficients, activations);
+            coefficients, activations, stability);
     bool coefficients_ok = close_diagnostics(coefficients);
     bool activations_ok = close_diagnostics(activations);
+    bool stability_ok = close_diagnostics(stability);
 
-    if (!trained || !coefficients_ok || !activations_ok
+    if (!trained || !coefficients_ok || !activations_ok || !stability_ok
             || !measure_training_memory(peak_memory)) {
         return false;
     }
@@ -389,9 +473,12 @@ static bool train(Experiment *experiment, Model *model, double *seconds,
     if (experiment->variant == FORWARD) {
         model->forward = training.forward.model;
         experiment->forward = &model->forward;
-    } else {
+    } else if (experiment->variant == BEZIER) {
         model->bezier = training.bezier.model;
         experiment->bezier = &model->bezier;
+    } else {
+        model->pure = training.pure.model;
+        experiment->pure = &model->pure;
     }
 
     return true;
@@ -419,7 +506,7 @@ static int run_experiment(Variant variant, Configuration config,
     double inference_mean;
     double training_seconds;
 
-    if (printf("model,%s\n", variant == FORWARD ? "forward" : "bezier") < 0
+    if (printf("model,%s\n", variant_name[variant]) < 0
             || printf("config,epochs,%zu,lr,%.9g,input,%d,hidden,%d,"
                     "classes,%d,steps,%d,batch,%zu,epoch_records,%d,"
                     "validation_records,%d,test_records,%d,fp_bits,32\n",
@@ -431,7 +518,9 @@ static int run_experiment(Variant variant, Configuration config,
                     ",shuffle,%" PRIu64 "\n",
                     config.model_seed, split_seed, shuffle_seed) < 0
             || printf("method,%s,softmax,cross_entropy,adam,0.9,0.999,1e-8\n",
-                    variant == FORWARD ? "tanh" : "cubic_bernstein") < 0
+                    variant_method[variant]) < 0
+            || printf("initialization,%s\n", variant != PURE ? "reference"
+                    : config.mild_cubic ? "mild_cubic" : "identity") < 0
             || printf("diagnostic_interval,%zu\n",
                     config.diagnostic_interval) < 0
             || puts(config.test_selected ? "evaluation,validation_and_test"
@@ -453,8 +542,10 @@ static int run_experiment(Variant variant, Configuration config,
 
     if (variant == FORWARD) {
         checkpoint.forward = &scores.checkpoint.forward;
-    } else {
+    } else if (variant == BEZIER) {
         checkpoint.bezier = &scores.checkpoint.bezier;
+    } else {
+        checkpoint.pure = &scores.checkpoint.pure;
     }
 
     Evaluation best_train = measure_training_loss(&checkpoint);
@@ -490,14 +581,18 @@ static int run_experiment(Variant variant, Configuration config,
             + NN_CLASSES * NN_HIDDEN_COUNT;
     const size_t inference_activations =
             (NN_STEPS > 0 ? 3 : 1) * NN_HIDDEN_COUNT + 2 * NN_CLASSES;
-    const size_t coeff_count = variant == BEZIER
-            ? NN_ACTIVATIONS * NN_COEFFICIENTS : 0;
-    const size_t trace_bytes = variant == BEZIER ? sizeof(B_Trace)
-            : sizeof(NN_Trace);
+    const size_t coeff_count = variant == FORWARD
+            ? 0 : NN_ACTIVATIONS * NN_COEFFICIENTS;
+    const size_t trace_sizes[] = {
+        sizeof(NN_Trace), sizeof(B_Trace), sizeof(PBN_Trace)
+    };
+    const size_t trace_bytes = trace_sizes[variant];
     const size_t work_bytes = ((NN_STEPS > 0 ? 3 : 2) * NN_HIDDEN_COUNT
             + NN_CLASSES) * sizeof(float);
-    const size_t optimizer_bytes = variant == BEZIER ? sizeof(B_Optimizer)
-            : sizeof(FF_Optimizer);
+    const size_t optimizer_sizes[] = {
+        sizeof(FF_Optimizer), sizeof(B_Optimizer), sizeof(PBN_Optimizer)
+    };
+    const size_t optimizer_bytes = optimizer_sizes[variant];
     printf("width,%d\ndepth,%d\nseed,%zu\n", NN_HIDDEN_COUNT, NN_STEPS,
             config.model_seed);
     printf("neurons,%d\nactivated_neurons,%d\nencoder_neurons,%d\n"
@@ -529,7 +624,13 @@ static int run_experiment(Variant variant, Configuration config,
             + 2 * NN_CLASSES * NN_HIDDEN_COUNT;
     printf("backward_dense_macs,%zu\n", backward_macs);
     printf("forward_macs,%zu\nforward_tanh,%d\nforward_exp,%d\n",
-            macs, (NN_STEPS + 1) * NN_HIDDEN_COUNT, NN_CLASSES);
+            macs, variant == PURE ? 0 : NN_ACTIVATIONS, NN_CLASSES);
+    puts("derived_coefficient_bytes,0\nforward_activation_divisions,0"
+            "\nbackward_activation_divisions,0");
+    printf("loss_extra_subtractions,%d\nloss_extra_additions,1\nloss_log,1\n"
+            "adam_step_divisions,3\nadam_parameter_divisions,%zu\n"
+            "adam_parameter_sqrt,%zu\n", NN_CLASSES + 1, parameters,
+            parameters);
     printf("forward_softmax_subtractions,%d\nforward_softmax_additions,%d\n"
             "forward_softmax_divisions,1\nforward_softmax_multiplications,%d\n"
             "forward_softmax_comparisons,%d\n", NN_CLASSES, NN_CLASSES,
@@ -538,12 +639,15 @@ static int run_experiment(Variant variant, Configuration config,
             training_seconds, (double)samples / training_seconds);
     printf("forward_bezier,%zu\nforward_activation_multiplications,%zu\n"
             "forward_activation_additions_and_subtractions,%zu\n",
-            coeff_count / NN_COEFFICIENTS, coeff_count / NN_COEFFICIENTS * 13,
-            coeff_count / NN_COEFFICIENTS * 5);
+            coeff_count / NN_COEFFICIENTS,
+            coeff_count / NN_COEFFICIENTS * (variant == PURE ? 12 : 13),
+            coeff_count / NN_COEFFICIENTS * (variant == PURE ? 4 : 5));
+    const int backward_mul[] = {2, 26, 21};
+    const int backward_add[] = {1, 14, 11};
     printf("backward_activation_multiplications,%d\n"
             "backward_activation_additions_and_subtractions,%d\n",
-            NN_ACTIVATIONS * (variant == BEZIER ? 26 : 2),
-            NN_ACTIVATIONS * (variant == BEZIER ? 14 : 1));
+            NN_ACTIVATIONS * backward_mul[variant],
+            NN_ACTIVATIONS * backward_add[variant]);
     printf("best_validation_loss,%.9f\nbest_loss_epoch,%zu\n"
             "best_loss_validation_accuracy,%.9f\n"
             "best_validation_accuracy,%.9f\nbest_accuracy_epoch,%zu\n",
@@ -612,6 +716,11 @@ static int run_bezier(Configuration config, const char *trace_path) {
 }
 
 
+static int run_pbn(Configuration config, const char *trace_path) {
+    return run_experiment(PURE, config, trace_path);
+}
+
+
 /** @brief Parse a decimal override without accepting overflow or a suffix. */
 static bool parse_size(const char *text, size_t limit, size_t *value) {
     char *end;
@@ -643,12 +752,19 @@ int main(int argc, char **argv) {
         variant = FORWARD;
     } else if (strcmp(argv[1], "--bezier") == 0) {
         variant = BEZIER;
+    } else if (strcmp(argv[1], "--pbn") == 0) {
+        variant = PURE;
     } else {
         goto usage;
     }
 
     for (int i = 2; i < argc;) {
         const char *option = argv[i++];
+
+        if (strcmp(option, "--mild-cubic") == 0) {
+            config.mild_cubic = true;
+            continue;
+        }
 
         if (strcmp(option, "--test-selected") == 0) {
             config.test_selected = true;
@@ -667,6 +783,8 @@ int main(int argc, char **argv) {
             config.coefficients_path = value;
         } else if (strcmp(option, "--activations") == 0) {
             config.activations_path = value;
+        } else if (strcmp(option, "--stability") == 0) {
+            config.stability_path = value;
         } else if (strcmp(option, "--diagnostic-interval") == 0) {
             if (!parse_size(value, SIZE_MAX, &config.diagnostic_interval)
                     || config.diagnostic_interval == 0) {
@@ -707,13 +825,23 @@ int main(int argc, char **argv) {
         goto usage;
     }
 
+    if (variant == PURE) {
+        return run_pbn(config, trace_path);
+    }
+
+    if (config.mild_cubic) {
+        goto usage;
+    }
+
     return variant == FORWARD ? run_forward(config, trace_path)
             : run_bezier(config, trace_path);
 
 usage:
-    fprintf(stderr, "Usage: %s --forward|--bezier [--epochs N] [--lr RATE] "
-            "[--batch N] [--seed N] [--test-selected] [--data PATH] "
+    fprintf(stderr, "Usage: %s --forward|--bezier|--pbn [--epochs N] "
+            "[--lr RATE] [--batch N] [--seed N] [--test-selected] "
+            "[--data PATH] "
             "[--trace PATH] [--coefficients PATH] [--activations PATH] "
-            "[--diagnostic-interval N]\n", argv[0]);
+            "[--diagnostic-interval N] [--stability PATH] [--mild-cubic]\n",
+            argv[0]);
     return EXIT_FAILURE;
 }

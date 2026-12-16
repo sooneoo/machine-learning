@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "b/b_optimizer.h"
+#include "pbn/pbn_optimizer.h"
 #include "ff/ff_optimizer.h"
 #include "nn/detail/dense.h"
 #include "unit/unit.h"
@@ -203,9 +204,10 @@ static double read_value(const float *address, const float *probe,
 }
 
 
-static double fp64_loss(const B_Network *self, const Dataset_Record *record,
-        const float *probe, double offset) {
-    const FF_Network *a = &self->affine;
+static double fp64_loss(const FF_Network *a,
+        const float coefficients[NN_ACTIVATIONS][NN_COEFFICIENTS],
+        const Dataset_Record *record, const float *probe, double offset,
+        bool pure) {
     double h[NN_STEPS + 1][NN_HIDDEN_COUNT];
     double logits[NN_CLASSES];
     double maximum = -INFINITY;
@@ -237,11 +239,11 @@ static double fp64_loss(const B_Network *self, const Dataset_Record *record,
             }
 #endif
 
-            double t = (tanh(pre) + 1.0) / 2.0;
+            double t = pure ? pre : (tanh(pre) + 1.0) / 2.0;
             double c[NN_COEFFICIENTS];
 
             for (size_t i = 0; i < NN_COEFFICIENTS; i++) {
-                c[i] = read_value(self->coefficients[k * NN_HIDDEN_COUNT + j]
+                c[i] = read_value(coefficients[k * NN_HIDDEN_COUNT + j]
                         + i, probe, offset);
             }
 
@@ -279,8 +281,10 @@ static double fp64_loss(const B_Network *self, const Dataset_Record *record,
 static double difference(const B_Network *self, const Dataset_Record *record,
         const float *probe) {
     const double epsilon = 1e-4;
-    return (fp64_loss(self, record, probe, epsilon)
-            - fp64_loss(self, record, probe, -epsilon)) / (2 * epsilon);
+    return (fp64_loss(&self->affine, self->coefficients, record, probe,
+                    epsilon, false)
+            - fp64_loss(&self->affine, self->coefficients, record, probe,
+                    -epsilon, false)) / (2 * epsilon);
 }
 
 
@@ -395,6 +399,184 @@ static bool test_counts_and_nonfinite(char *error, size_t error_size) {
 }
 
 
+static bool test_pbn_polynomials(char *error, size_t error_size) {
+    const float controls[][NN_COEFFICIENTS] = {
+        {1, 1, 1, 1}, {0, 1.0f / 3.0f, 2.0f / 3.0f, 1},
+        {0, 0, 1.0f / 3.0f, 1}, {0, 0, 0, 1}
+    };
+    const float points[] = {-5, -2, -0.5f, 0, 0.125f, 0.5f, 1, 2.5f, 5};
+    const float comparison[] = {-0.21f, 0.33f, 0.44f, 0.86f};
+    float a[NN_COEFFICIENTS];
+    pbn_power(comparison, a);
+
+    for (size_t i = 0; i < sizeof(points) / sizeof(points[0]); i++) {
+        float z = points[i];
+        const float values[] = {1, z, z * z, z * z * z};
+        const float slopes[] = {0, 1, 2 * z, 3 * z * z};
+
+        for (size_t k = 0; k < NN_COEFFICIENTS; k++) {
+            TEST_ASSERT(fabsf(pbn_activation(z, controls[k]) - values[k])
+                    <= 2e-5f + 2e-6f * fabsf(values[k]),
+                    "Power in the Bernstein basis");
+            TEST_ASSERT(fabsf(pbn_slope(z, controls[k]) - slopes[k])
+                    <= 2e-5f + 2e-6f * fabsf(slopes[k]),
+                    "Derivative of the known power");
+        }
+
+        float h = ((a[3] * z + a[2]) * z + a[1]) * z + a[0];
+        float slope = (3.0f * a[3] * z + 2.0f * a[2]) * z + a[1];
+        TEST_ASSERT(fabsf(pbn_activation(z, comparison) - h)
+                <= 2e-5f + 2e-6f * fabsf(h), "Horner value");
+        TEST_ASSERT(fabsf(pbn_slope(z, comparison) - slope)
+                <= 2e-5f + 2e-6f * fabsf(slope), "Horner derivative");
+    }
+
+    PBN_Network nonlinear;
+    pbn_network_init(&nonlinear, 42, true);
+    for (size_t i = 0; i < sizeof(points) / sizeof(points[0]); i++) {
+        float z = points[i];
+        TEST_ASSERT(fabsf(pbn_activation(z, nonlinear.coefficients[0])
+                - (z - 0.01f * z * z * z)) <= 2e-5f, "Mild cubic");
+    }
+
+    return true;
+}
+
+
+static double pbn_difference(const PBN_Network *model,
+        const Dataset_Record *row, const float *probe) {
+    const double epsilon = 1e-4;
+    double upper = fp64_loss(&model->affine, model->coefficients, row, probe,
+            epsilon, true);
+    double lower = fp64_loss(&model->affine, model->coefficients, row, probe,
+            -epsilon, true);
+    return (upper - lower) / (2 * epsilon);
+}
+
+
+static bool test_pbn_gradient(char *error, size_t error_size) {
+    const Dataset_Record row = {
+        .X = {-1.25f, 0.37f, -0.5f, 1.125f}, .Y = {0, 1, 0}
+    };
+    PBN_Optimizer optimizer;
+    pbn_optimizer_init(&optimizer, 42, true);
+    optimizer.model.affine.encoder_bias[0] = 1.5f;
+    float input_gradient[NN_INPUT_COUNT];
+    PBN_Trace trace;
+    float logits[NN_CLASSES];
+    pbn_network_trace(&optimizer.model, row.X, &trace);
+    pbn_network_logits(&optimizer.model, row.X, logits);
+    TEST_ASSERT(memcmp(trace.forward.logits, logits, sizeof(logits)) == 0,
+            "PBN observation changes the forward pass");
+    TEST_ASSERT(isfinite(pbn_optimizer_fixed(&optimizer, &row, 1)),
+            "Finite train sample required");
+    pbn_optimizer_input_gradient(&optimizer.model, &row, input_gradient);
+    const unsigned char *params = (const unsigned char *)&optimizer.model;
+    const unsigned char *grad = (const unsigned char *)&optimizer.gradient;
+    double worst = 0.0;
+
+    for (size_t offset = 0; offset < sizeof(optimizer.model);
+            offset += sizeof(float)) {
+        const float *probe = (const float *)(const void *)(params + offset);
+        float actual;
+        memcpy(&actual, grad + offset, sizeof(actual));
+        double expected = pbn_difference(&optimizer.model, &row, probe);
+        double error_abs = fabs((double)actual - expected);
+        worst = fmax(worst, error_abs);
+        TEST_ASSERT_MSG(error_abs <= 2e-4 + 8e-4 * fabs(expected),
+                "PBN parameter %zu: %.9g versus %.9g",
+                offset / sizeof(float), actual, expected);
+    }
+
+    for (size_t i = 0; i < NN_INPUT_COUNT; i++) {
+        double expected = pbn_difference(&optimizer.model, &row, row.X + i);
+        double error_abs = fabs(input_gradient[i] - expected);
+        worst = fmax(worst, error_abs);
+        TEST_ASSERT_MSG(error_abs <= 2e-4 + 8e-4 * fabs(expected),
+                "PBN input %zu: %.9g versus %.9g", i, input_gradient[i],
+                expected);
+    }
+
+    printf("  PBN FP64 maximum deviation %.9g (all parameters and inputs)\n",
+            worst);
+    return true;
+}
+
+
+static bool test_pbn_optimizer(char *error, size_t error_size) {
+    PBN_Optimizer first;
+    PBN_Optimizer replay;
+    B_Network hybrid;
+    Dataset dataset;
+    pbn_optimizer_init(&first, 42, false);
+    pbn_optimizer_init(&replay, 42, false);
+    b_network_init(&hybrid, 42);
+    TEST_ASSERT(sizeof(first.model) == sizeof(hybrid)
+            && sizeof(first.gradient) == sizeof(hybrid)
+            && sizeof(first.first) == sizeof(hybrid)
+            && sizeof(first.second) == sizeof(hybrid), "Parameter budget");
+    TEST_ASSERT(memcmp(&first.model.affine, &hybrid.affine,
+            sizeof(hybrid.affine)) == 0, "Unpaired weights or biases");
+    TEST_ASSERT(dataset_load(&dataset, IRIS_DEFAULT_PATH, 51, 7), "Load Iris");
+    PBN_Network prior = first.model;
+
+    for (size_t batch = 0; batch < 4; batch++) {
+        const Dataset_Record *records = dataset.records + batch * 10;
+        double loss = pbn_optimizer_fixed(&first, records, 10);
+        TEST_ASSERT(isfinite(loss)
+                && loss == pbn_optimizer_fixed(&replay, records, 10),
+                "Seed did not reproduce batch loss");
+        pbn_optimizer_update(&first, 0.001f);
+        pbn_optimizer_update(&replay, 0.001f);
+        TEST_ASSERT(memcmp(&first, &replay, sizeof(first)) == 0,
+                "Seed did not reproduce Adam state");
+
+        if (batch == 0) {
+            const unsigned char *parameters =
+                    (const unsigned char *)&first.model;
+            const unsigned char *previous = (const unsigned char *)&prior;
+            const unsigned char *grad = (const unsigned char *)&first.gradient;
+            size_t changed = 0;
+
+            for (size_t i = 0; i < sizeof(prior); i += sizeof(float)) {
+                float initial;
+                float gradient;
+                float updated;
+                memcpy(&initial, previous + i, sizeof(initial));
+                memcpy(&gradient, grad + i, sizeof(gradient));
+                memcpy(&updated, parameters + i, sizeof(updated));
+                double mean = (double)gradient / 10;
+                double ideal = initial - 0.001 * mean / (fabs(mean) + 1e-8);
+                TEST_ASSERT(fabs(ideal - updated) < 3e-7,
+                        "First Adam step differs with batch size ten");
+                changed += updated != initial;
+            }
+
+            TEST_ASSERT(changed >= NN_COEFFICIENTS + 2
+                    && first.model.affine.encoder_weights[0]
+                            != prior.affine.encoder_weights[0]
+                    && first.model.affine.encoder_bias[0]
+                            != prior.affine.encoder_bias[0],
+                    "Optimizer did not touch both affine parameter kinds");
+
+            for (size_t c = 0; c < NN_COEFFICIENTS; c++) {
+                TEST_ASSERT(first.model.coefficients[0][c]
+                        != prior.coefficients[0][c],
+                        "Each coefficient must be optimized");
+            }
+        }
+    }
+
+    first.model.coefficients[0][0] = INFINITY;
+    TEST_ASSERT(!pbn_network_finite(&first.model)
+            && !isfinite(pbn_optimizer_fixed(&first, dataset.records, 10)),
+            "Nonfinite parameter or loss missed");
+    first.model.coefficients[0][0] = NAN;
+    TEST_ASSERT(!pbn_network_finite(&first.model), "NaN parameter missed");
+    return true;
+}
+
+
 int main(void) {
     const TestCase cases[] = {
         {"T10 Iris loading, split, normalization and replay", test_dataset},
@@ -402,7 +584,10 @@ int main(void) {
         {"T02/T04 paired inference and gradients", test_forward_and_gradients},
         {"T03 FP64 central differences", test_numeric_gradient},
         {"T05/T06 frozen control and Adam", test_freeze_and_update},
-        {"T07/T08 counts and nonfinite detection", test_counts_and_nonfinite}
+        {"T07/T08 counts and nonfinite detection", test_counts_and_nonfinite},
+        {"PBN T01/T02/T04 polynomials and Horner", test_pbn_polynomials},
+        {"PBN T03/T06 FP64 central differences", test_pbn_gradient},
+        {"PBN T05/T07/T08/T09 Adam, counts and replay", test_pbn_optimizer}
     };
     const TestSuite suite = {
         .name = "E02", .tests = cases,
