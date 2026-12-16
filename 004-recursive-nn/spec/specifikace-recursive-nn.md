@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `004-recursive-nn` |
-| Revize | 4 |
-| Stav | Návrh modelů, dat a prvního trénování, implementace čeká na schválení |
+| Revize | 5 |
+| Stav | Návrh modelů, trénování a měření, implementace čeká na schválení |
 | Datum | 2026-12-16 |
 
 ## Cíl a rozsah
@@ -13,9 +13,10 @@ Experiment porovná reprezentační schopnost dopředné sítě a sítě
 s rekurzivní smyčkou na úloze *pointer chasing*. V první etapě mají oba
 modely čtyři navazující výpočetní kroky mezi kodérem a dekodérem.
 Výzkumná otázka zní, zda opakované použití jedné vrstvy dokáže na
-stejné úloze dosáhnout srovnatelné přesnosti jako čtyři samostatně
+stejné úloze dosáhnout srovnatelné validační ztráty jako čtyři samostatně
 parametrizované vrstvy. První etapa fixuje hloubku výpočtu i počet vah
-v maticích každé varianty.
+v maticích každé varianty. Měření porovná průběh učení, výslednou
+ztrátu, paměťové nároky, počet parametrů a rychlost inference.
 
 ## Matematická úloha
 
@@ -107,14 +108,16 @@ flowchart LR
 | Zpracování vnitřní reprezentace | 16 384 | 4 096 |
 | Celkem | 34 880 | 22 592 |
 
-Tabulka uvádí počty vah bez případných aditivních posunů. Oba modely
-provedou stejný počet násobení ve vnitřních hustých vrstvách. Rozdíl
-spočívá v jejich parametrizaci. Při shodných parametrech kodéru
+Tabulka uvádí počty vah bez případných aditivních posunů. Při použití
+jednoho posunu na každý výstup husté vrstvy bude mít dopředná síť
+celkem 35 216 parametrů a rekurzivní síť 22 736. Oba modely provedou
+stejný počet násobení ve vnitřních hustých vrstvách. Rozdíl spočívá
+v jejich parametrizaci. Při shodných parametrech kodéru
 a dekodéru a při $F_1=F_2=F_3=F_4=R$ vrátí obě architektury
 matematicky stejný výstup. Samostatná parametrizace dopředného modelu
 umožňuje v každém kroku zvolit jinou transformaci. Srovnatelnost je
-tak daná shodnou úlohou, rozměry a počtem kroků. Stejnou přesnost na
-úloze je třeba ověřit.
+tak daná shodnou úlohou, rozměry a počtem kroků. Srovnatelnost
+validační ztráty je třeba ověřit.
 
 ## Ztráta a gradienty
 
@@ -138,9 +141,9 @@ parametrů.
 ## Architektura programu
 
 Z `003-dense` přebíráme rozdělení na spouštěč, síť a optimalizátor.
-Spouštěč řídí běh experimentu. Síť drží parametry a provádí dopředný
-výpočet. Optimalizátor počítá gradienty a aktualizuje parametry své
-sítě. Výchozím návrhem podle `003-dense` je vlastnictví sítě hodnotou
+Spouštěč řídí běh experimentu a měření. Síť drží parametry a provádí
+dopředný výpočet. Optimalizátor počítá gradienty a aktualizuje parametry
+své sítě. Výchozím návrhem podle `003-dense` je vlastnictví sítě hodnotou
 uvnitř optimalizátoru. Rozhraní pro vytvoření sítě a optimalizátoru
 i přesné signatury dopředného výpočtu a trénování zůstávají otevřené.
 
@@ -163,6 +166,7 @@ classDiagram
     direction LR
     class Runner["Spouštěč"]
     Runner : +main()
+    note for Runner "Šest měřicích funkcí v src/main.c"
     class FF_Network
     class FF_Optimizer
     class R_Network
@@ -241,6 +245,10 @@ pro zvolenou variantu. Oba cíle používají stejná pravidla sestavení.
 Volba varianty přes cíle Make je pro tento experiment výslovně
 zvolenou výjimkou z výchozího postupu repozitáře.
 
+Spouštěč v `src/main.c` bude mít samostatnou měřicí funkci pro každý
+ze šesti ukazatelů. Měřicí funkce volají rozhraní příslušné sítě
+a optimalizátoru.
+
 ## Podmínky prvního trénování
 
 | Nastavení | Hodnota pro obě varianty |
@@ -263,6 +271,39 @@ jejich kolísání. Větší dávka při stejném počtu záznamů znamená mén
 aktualizací. Dávku lze zpracovat postupně s jediným záznamem a
 průběžným součtem gradientů.
 
+## Metodika srovnání
+
+Obě varianty dostanou stejnou posloupnost trénovacích záznamů, stejnou
+velikost dávky a stejný počet aktualizací. Použijí společnou validační
+množinu vyhrazenou pro hodnocení. Čas a paměť se měří na stejném
+stroji se stejnou konfigurací sestavení a numerickou přesností.
+
+| Ukazatel | Způsob měření |
+|---|---|
+| Rychlost učení | Pro každou epochu zaznamenat průměr ztrát vzorků v okamžiku jejich zpracování, kumulativní počet záznamů a uplynulý čas trénování v sekundách. Čas zahrnuje generování záznamů, dopředný a zpětný výpočet a aktualizace Adamu. Výpis a závěrečné vyhodnocení proběhnou mimo měřený úsek. |
+| Špičková paměť při trénování | Zaznamenat maximum rezidentní paměti procesu v samostatném běhu varianty od inicializace do konce trénování. Uvést hodnotu v MiB ($1\,\mathrm{MiB}=2^{20}\,\mathrm{B}$). Hodnota zahrnuje síť, gradienty, stav Adamu, pracovní data i režii procesu. |
+| Počet parametrů | Sečíst všechny trénovatelné váhy a případné aditivní posuny. Parametry sdílené vrstvy počítat jednou. Pole gradientů a momentů Adamu patří do spotřeby paměti. |
+| Konečná trénovací ztráta | Po desáté epoše přehrát stejnou posloupnost trénovacích záznamů a spočítat průměrnou křížovou entropii s konečnými vahami, bez aktualizací. |
+| Konečná validační ztráta | Se stejnými konečnými vahami spočítat průměrnou křížovou entropii na předem určených validačních záznamech, bez aktualizací. |
+| Rychlost inference | Pro oba natrénované modely použít stejné předem zakódované vstupy a měřit dopředný průchod po jednom záznamu, včetně softmaxu. Po zahřátí zopakovat měření celé sady a uvést medián průměrných dob na záznam v mikrosekundách. Generování vstupů a výpis proběhnou mimo měřený úsek. |
+
+Funkce pro průběh učení a špičkovou paměť sledují tentýž trénovací
+běh. Funkce pro počet parametrů vychází přímo ze struktury sítě.
+Tři funkce pro konečnou trénovací ztrátu, konečnou validační ztrátu
+a rychlost inference vyhodnocují hotový model s pevnými parametry.
+
+Průměr ztrát zaznamenaných během epochy zahrnuje predikce z různých
+stavů vah. Konečná trénovací ztráta se vyhodnotí zvlášť s jediným
+stavem vah. Posloupnost trénovacích záznamů musí být reprodukovatelná,
+aby ji oba běhy i konečné vyhodnocení mohly přehrát i bez uložení
+všech záznamů do paměti.
+
+Obě křivky ztráty zobrazíme po měření ve statickém grafu se dvěma
+pohledy, podle počtu záznamů a podle času. První ukáže pokles ztráty
+při stejném množství zpracovaných dat. Druhý ukáže, kolik času k tomu
+každý model potřeboval. Způsob sběru špičkové paměti a počet opakování
+časových měření upřesníme před experimentem.
+
 ## Návrh ověření
 
 - Dekódovat graf a počáteční uzel z vygenerovaného `X`, ověřit one-hot
@@ -281,10 +322,12 @@ průběžným součtem gradientů.
   a že posun všech logitů o stejnou hodnotu zachová pravděpodobnosti
   i ztrátu. Zkontrolovat jeden krok Adamu proti ručnímu výpočtu.
 - Ověřit, že oba cíle Make spustí určenou variantu téhož programu.
+- Ověřit, že spouštěč volá pro každý ukazatel samostatnou měřicí
+  funkci a že vyhodnocení konečných ztrát a inference zachová váhy.
 
-Pro srovnání přesnosti zbývá schválit rozdělení trénovacích a
+Pro srovnání zbývá schválit rozdělení trénovacích a
 hodnoticích dat, rozsah a normalizaci $k$, inicializaci parametrů,
-použití aditivních posunů, dekódování predikce a metriku. Test shody
+použití aditivních posunů a parametry měření. Test shody
 ověřuje matematickou ekvivalenci pro totožné parametry. Samostatné
 trénování ukáže, jak se obě varianty učí za stejných podmínek.
 Samotný neúspěch trénování nestačí k určení meze reprezentační
@@ -316,3 +359,6 @@ hloubce výpočtu. Výsledek srovnání zatím není znám.
 | Adam | Aktualizace parametrů na základě odhadů prvního a druhého momentu jejich gradientů. |
 | Dávka | Skupina trénovacích záznamů, jejichž gradienty se použijí pro jednu aktualizaci parametrů. |
 | Epocha | Úsek trénování s předem určeným počtem záznamů z generátoru. |
+| Validační množina | Předem určené záznamy používané k hodnocení výsledné ztráty bez aktualizace modelu. |
+| Inference | Dopředný výpočet pravděpodobností koncového uzlu z hotového vstupu s pevnými parametry modelu. |
+| Rezidentní paměť | Část paměti procesu přítomná v operační paměti. Její špička při trénování zachytí i pracovní data a režii procesu. |
