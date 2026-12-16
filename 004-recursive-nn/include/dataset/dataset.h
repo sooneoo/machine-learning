@@ -9,7 +9,7 @@
 enum {
     NN_NODES = 16,
     NN_INPUT_COUNT = NN_NODES * NN_NODES + NN_NODES + 1,
-    NN_MAX_HOPS = 4
+    NN_MAX_HOPS = 16
 };
 
 /** @brief Encoded graph, start and hop count, with a one-hot target. */
@@ -21,6 +21,8 @@ typedef struct {
 /** @brief Generator initialized by setting rng_state to the chosen seed. */
 typedef struct {
     uint64_t rng_state;    /**< Private random stream for this instance. */
+    unsigned int min_hops; /**< Inclusive minimum hop count. */
+    unsigned int max_hops; /**< Inclusive maximum, at most NN_MAX_HOPS. */
     Dataset_Record record; /**< Storage overwritten by each draw. */
 } Dataset;
 

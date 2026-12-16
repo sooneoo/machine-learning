@@ -34,6 +34,10 @@ void r_optimizer_init(R_Optimizer *self, uint64_t seed);
 double r_optimizer_backward(R_Optimizer *self, Dataset *dataset,
         size_t count);
 
+/** @brief Accumulate gradients for a fixed batch of count valid records. */
+double r_optimizer_fixed(R_Optimizer *self,
+        const Dataset_Record *records, size_t count);
+
 /** @brief Apply Adam once using a previously evaluated, unconsumed batch.
  *  @param self Live optimizer immediately after a successful backward pass.
  *  @param rate Finite positive learning rate.

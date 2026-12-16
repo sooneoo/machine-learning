@@ -50,6 +50,24 @@ static inline void nn_hidden(size_t inputs, const float *weights,
 }
 
 
+/** @brief Apply W to the current state and U to the fixed encoder state. */
+static inline void nn_conditioned(const float *w, const float *u,
+        const float *bias, const float *state, const float *encoded,
+        float *output) {
+    nn_affine(NN_HIDDEN_COUNT, NN_HIDDEN_COUNT, w, bias, state, output);
+
+    for (size_t j = 0; j < NN_HIDDEN_COUNT; j++) {
+        float sum = output[j];
+
+        for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
+            sum += u[j * NN_HIDDEN_COUNT + i] * encoded[i];
+        }
+
+        output[j] = tanhf(sum);
+    }
+}
+
+
 /** @brief Return the largest component; ties retain the first index. */
 static inline size_t nn_argmax(const float vector[NN_NODES]) {
     size_t index = 0;
@@ -132,6 +150,20 @@ static inline void nn_backprop(size_t outputs, size_t inputs,
         for (size_t i = 0; i < inputs; i++) {
             gradient[i] += value * input[i];
             previous[i] += row[i] * value;
+        }
+    }
+}
+
+
+/** @brief Accumulate the U gradient and its direct contribution to h0. */
+static inline void nn_condition_backward(const float *u, const float *encoded,
+        const float *delta, float *gradient, float *encoder_delta) {
+    for (size_t j = 0; j < NN_HIDDEN_COUNT; j++) {
+        const size_t row = j * NN_HIDDEN_COUNT;
+
+        for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
+            gradient[row + i] += delta[j] * encoded[i];
+            encoder_delta[i] += u[row + i] * delta[j];
         }
     }
 }

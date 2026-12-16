@@ -11,6 +11,7 @@ typedef struct {
     float encoder_weights[NN_HIDDEN_COUNT * NN_INPUT_COUNT];
     float encoder_bias[NN_HIDDEN_COUNT];
     float hidden_weights[NN_STEPS][NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
+    float input_weights[NN_STEPS][NN_HIDDEN_COUNT * NN_HIDDEN_COUNT];
     float hidden_bias[NN_STEPS][NN_HIDDEN_COUNT];
     float decoder_weights[NN_NODES * NN_HIDDEN_COUNT];
     float decoder_bias[NN_NODES];

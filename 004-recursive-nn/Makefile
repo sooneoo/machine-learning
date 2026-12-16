@@ -9,14 +9,14 @@ all: build
 include config/$(PLATFORM).mk
 
 exec: build
-	$(BIN_OUTPUT) --forward --trace "$(CACHE)/forward-trace.csv"
-	$(BIN_OUTPUT) --recursive --trace "$(CACHE)/recursive-trace.csv"
+	$(BIN_OUTPUT) --forward --trace "$(CACHE)/forward-trace.csv" $(ARGS)
+	$(BIN_OUTPUT) --recursive --trace "$(CACHE)/recursive-trace.csv" $(ARGS)
 
 forward: build
-	$(BIN_OUTPUT) --forward --trace "$(CACHE)/forward-trace.csv"
+	$(BIN_OUTPUT) --forward --trace "$(CACHE)/forward-trace.csv" $(ARGS)
 
 recursive: build
-	$(BIN_OUTPUT) --recursive --trace "$(CACHE)/recursive-trace.csv"
+	$(BIN_OUTPUT) --recursive --trace "$(CACHE)/recursive-trace.csv" $(ARGS)
 
 test: $(TEST_OUTPUT)
 	$(TEST_OUTPUT)

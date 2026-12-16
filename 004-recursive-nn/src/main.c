@@ -1,6 +1,9 @@
 /** @file main.c
  *  @brief Fixed-budget training, comparison measurements and trace capture.
  */
+#include <errno.h>
+#include <float.h>
+#include <inttypes.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -14,7 +17,7 @@
 #include "recursive/r_optimizer.h"
 
 enum {
-    EPOCHS = 100,
+    EPOCHS = 1000,
     EPOCH_RECORDS = 4096,
     BATCH = 64,
     VALIDATION_RECORDS = 4096,
@@ -26,19 +29,37 @@ enum {
 static const uint64_t model_seed = UINT64_C(42);
 static const uint64_t training_seed = UINT64_C(0xa6c172e34b592d08);
 static const uint64_t validation_seed = UINT64_C(0xcd59b7248a10f63e);
-static const float learning_rate = 0.001f;
+static const uint64_t test_seed = UINT64_C(0xfe29d876e445c1af);
 
+typedef struct {
+    size_t epochs;
+    float rate;
+    unsigned int min_hops;
+    unsigned int max_hops;
+} Configuration;
+
+_Static_assert(sizeof(float) == 4 && FLT_MANT_DIG == 24
+        && FLT_MAX_EXP == 128, "Models require binary32");
 _Static_assert(EPOCH_RECORDS % BATCH == 0, "Epoch must end at batch boundary");
 _Static_assert(BENCH_REPEATS % 2 == 1, "Use an odd number of timing repeats");
 
 typedef enum { FORWARD, RECURSIVE } Variant;
 
+typedef union {
+    FF_Optimizer forward;
+    R_Optimizer recursive;
+} Training;
+
+typedef union {
+    FF_Network forward;
+    R_Network recursive;
+} Model;
+
 typedef struct {
     Variant variant;
-    union {
-        FF_Optimizer forward;
-        R_Optimizer recursive;
-    } training;
+    Configuration config;
+    const FF_Network *forward;
+    const R_Network *recursive;
 } Experiment;
 
 typedef struct {
@@ -47,19 +68,33 @@ typedef struct {
 } Evaluation;
 
 typedef struct {
-    double loss[NN_MAX_HOPS][NN_STEPS + 1];
-    size_t correct[NN_MAX_HOPS][NN_STEPS + 1];
-    size_t saturated[NN_MAX_HOPS][NN_STEPS + 1];
+    double loss[NN_MAX_HOPS + 1][NN_STEPS + 1];
+    size_t correct[NN_MAX_HOPS + 1][NN_STEPS + 1];
+    size_t saturated[NN_MAX_HOPS + 1][NN_STEPS + 1];
     size_t predictions[NN_NODES];
-    size_t count[NN_MAX_HOPS];
+    size_t count[NN_MAX_HOPS + 1];
 } Diagnostic;
 
+static Dataset dataset_for(const Experiment *experiment, uint64_t seed) {
+    return (Dataset){
+        .rng_state = seed,
+        .min_hops = experiment->config.min_hops,
+        .max_hops = experiment->config.max_hops
+    };
+}
+
+
+static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
+        size_t count);
+
+
 /** @brief Train one variant and stream epoch loss and elapsed time. */
-static bool measure_learning(Experiment *experiment) {
-    Dataset dataset = {.rng_state = training_seed};
+static bool measure_learning(const Experiment *experiment, Training *training,
+        double *elapsed) {
+    Dataset dataset = dataset_for(experiment, training_seed);
     double seconds = 0.0;
 
-    for (size_t epoch = 0; epoch < EPOCHS; epoch++) {
+    for (size_t epoch = 0; epoch < experiment->config.epochs; epoch++) {
         double loss = 0.0;
         double start;
 
@@ -71,23 +106,23 @@ static bool measure_learning(Experiment *experiment) {
             double batch_loss;
 
             if (experiment->variant == FORWARD) {
-                FF_Optimizer *optimizer = &experiment->training.forward;
+                FF_Optimizer *optimizer = &training->forward;
                 batch_loss = ff_optimizer_backward(optimizer, &dataset, BATCH);
 
                 if (!isfinite(batch_loss)) {
                     return false;
                 }
 
-                ff_optimizer_update(optimizer, learning_rate);
+                ff_optimizer_update(optimizer, experiment->config.rate);
             } else {
-                R_Optimizer *optimizer = &experiment->training.recursive;
+                R_Optimizer *optimizer = &training->recursive;
                 batch_loss = r_optimizer_backward(optimizer, &dataset, BATCH);
 
                 if (!isfinite(batch_loss)) {
                     return false;
                 }
 
-                r_optimizer_update(optimizer, learning_rate);
+                r_optimizer_update(optimizer, experiment->config.rate);
             }
 
             loss += batch_loss;
@@ -102,13 +137,19 @@ static bool measure_learning(Experiment *experiment) {
         seconds += end - start;
         double mean_loss = loss / (EPOCH_RECORDS / BATCH);
 
-        if (printf("%zu,%zu,%.9f,%.9f\n", epoch + 1,
-                (epoch + 1) * EPOCH_RECORDS, seconds, mean_loss) < 0
+        Evaluation validation = evaluate(experiment, validation_seed,
+                VALIDATION_RECORDS);
+
+        if (!isfinite(validation.loss)
+                || printf("%zu,%zu,%.9f,%.9f,%.9f,%.9f\n", epoch + 1,
+                        (epoch + 1) * EPOCH_RECORDS, seconds, mean_loss,
+                        validation.loss, validation.accuracy) < 0
                 || fflush(stdout) == EOF) {
             return false;
         }
     }
 
+    *elapsed = seconds;
     return true;
 }
 
@@ -123,17 +164,19 @@ static bool measure_training_memory(double *mebibytes) {
 static size_t measure_parameters(const Experiment *experiment) {
 #define ARRAY_COUNT(member) (sizeof(member) / sizeof((member)[0]))
     if (experiment->variant == FORWARD) {
-        const FF_Network *ff = &experiment->training.forward.model;
+        const FF_Network *ff = experiment->forward;
         return ARRAY_COUNT(ff->encoder_weights) + ARRAY_COUNT(ff->encoder_bias)
                 + NN_STEPS * (ARRAY_COUNT(ff->hidden_weights[0])
+                + ARRAY_COUNT(ff->input_weights[0])
                 + ARRAY_COUNT(ff->hidden_bias[0]))
                 + ARRAY_COUNT(ff->decoder_weights)
                 + ARRAY_COUNT(ff->decoder_bias);
     }
 
-    const R_Network *r = &experiment->training.recursive.model;
+    const R_Network *r = experiment->recursive;
     return ARRAY_COUNT(r->encoder_weights) + ARRAY_COUNT(r->encoder_bias)
-            + ARRAY_COUNT(r->hidden_weights) + ARRAY_COUNT(r->hidden_bias)
+            + ARRAY_COUNT(r->hidden_weights) + ARRAY_COUNT(r->input_weights)
+            + ARRAY_COUNT(r->hidden_bias)
             + ARRAY_COUNT(r->decoder_weights) + ARRAY_COUNT(r->decoder_bias);
 #undef ARRAY_COUNT
 }
@@ -142,7 +185,7 @@ static size_t measure_parameters(const Experiment *experiment) {
 /** @brief Evaluate a replayable data stream with fixed, trained parameters. */
 static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
         size_t count) {
-    Dataset dataset = {.rng_state = seed};
+    Dataset dataset = dataset_for(experiment, seed);
     double loss = 0.0;
     size_t correct = 0;
 
@@ -152,10 +195,10 @@ static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
         const Dataset_Record *record = dataset_record(&dataset);
 
         if (experiment->variant == FORWARD) {
-            ff_network_logits(&experiment->training.forward.model, record->X,
+            ff_network_logits(experiment->forward, record->X,
                     logits);
         } else {
-            r_network_logits(&experiment->training.recursive.model, record->X,
+            r_network_logits(experiment->recursive, record->X,
                     logits);
         }
 
@@ -172,7 +215,8 @@ static Evaluation evaluate(const Experiment *experiment, uint64_t seed,
 
 /** @brief Replay the exact stream previously consumed during training. */
 static Evaluation measure_training_loss(const Experiment *experiment) {
-    return evaluate(experiment, training_seed, EPOCHS * EPOCH_RECORDS);
+    return evaluate(experiment, training_seed,
+            experiment->config.epochs * EPOCH_RECORDS);
 }
 
 
@@ -187,7 +231,7 @@ static bool measure_inference(const Experiment *experiment,
         double *microseconds) {
     float inputs[BENCH_INPUTS][NN_INPUT_COUNT];
     double samples[BENCH_REPEATS];
-    Dataset dataset = {.rng_state = validation_seed};
+    Dataset dataset = dataset_for(experiment, validation_seed);
     double checksum = 0.0;
 
     for (size_t i = 0; i < BENCH_INPUTS; i++) {
@@ -204,7 +248,7 @@ static bool measure_inference(const Experiment *experiment,
         }
 
         if (experiment->variant == FORWARD) {
-            const FF_Network *network = &experiment->training.forward.model;
+            const FF_Network *network = experiment->forward;
 
             for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
                 for (size_t i = 0; i < BENCH_INPUTS; i++) {
@@ -214,7 +258,7 @@ static bool measure_inference(const Experiment *experiment,
                 }
             }
         } else {
-            const R_Network *network = &experiment->training.recursive.model;
+            const R_Network *network = experiment->recursive;
 
             for (size_t pass = 0; pass < BENCH_PASSES; pass++) {
                 for (size_t i = 0; i < BENCH_INPUTS; i++) {
@@ -299,7 +343,7 @@ static void write_trace_row(FILE *file, size_t index, size_t hops,
 
 /** @brief Analyze intermediate decodes using frozen weights and validation. */
 static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
-    Dataset dataset = {.rng_state = validation_seed};
+    Dataset dataset = dataset_for(experiment, validation_seed);
     Diagnostic summary = {0};
 
     if (trace_file != NULL) {
@@ -311,13 +355,13 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
         NN_Trace trace;
         const Dataset_Record *record = dataset_record(&dataset);
         size_t hops = (size_t)(record->X[NN_INPUT_COUNT - 1] * NN_MAX_HOPS);
-        size_t group = hops - 1;
+        size_t group = hops;
 
         if (experiment->variant == FORWARD) {
-            ff_network_trace(&experiment->training.forward.model, record->X,
+            ff_network_trace(experiment->forward, record->X,
                     &trace);
         } else {
-            r_network_trace(&experiment->training.recursive.model, record->X,
+            r_network_trace(experiment->recursive, record->X,
                     &trace);
         }
 
@@ -329,10 +373,10 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
             if (step == NN_STEPS) {
                 memcpy(logits, trace.logits, sizeof(logits));
             } else if (experiment->variant == FORWARD) {
-                ff_network_decode(&experiment->training.forward.model,
+                ff_network_decode(experiment->forward,
                         trace.state[step], logits);
             } else {
-                r_network_decode(&experiment->training.recursive.model,
+                r_network_decode(experiment->recursive,
                         trace.state[step], logits);
             }
 
@@ -369,12 +413,12 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
 
     puts("decode,hops,step,samples,loss,accuracy,saturated_fraction");
 
-    for (size_t group = 0; group < NN_MAX_HOPS; group++) {
+    for (size_t group = 0; group <= NN_MAX_HOPS; group++) {
         const double count = (double)summary.count[group];
 
         if (count > 0) {
             for (size_t step = 0; step <= NN_STEPS; step++) {
-                printf("decode,%zu,%zu,%zu,%.9f,%.9f,%.9f\n", group + 1, step,
+                printf("decode,%zu,%zu,%zu,%.9f,%.9f,%.9f\n", group, step,
                         summary.count[group], summary.loss[group][step] / count,
                         (double)summary.correct[group][step] / count,
                         (double)summary.saturated[group][step]
@@ -393,24 +437,63 @@ static bool analyze_inference(const Experiment *experiment, FILE *trace_file) {
 }
 
 
-/** @brief Run the selected model with evaluation outside training. */
-static int run_experiment(Variant variant, const char *trace_path) {
-    Experiment experiment;
-    double peak_memory;
-    double inference_time;
-    experiment.variant = variant;
+/** @brief Keep the optimizer alive only during training and validation. */
+static bool train(Experiment *experiment, Model *model, double *seconds,
+        double *peak_memory) {
+    Training training;
 
-    if (variant == FORWARD) {
-        ff_optimizer_init(&experiment.training.forward, model_seed);
+    if (experiment->variant == FORWARD) {
+        ff_optimizer_init(&training.forward, model_seed);
+        experiment->forward = &training.forward.model;
     } else {
-        r_optimizer_init(&experiment.training.recursive, model_seed);
+        r_optimizer_init(&training.recursive, model_seed);
+        experiment->recursive = &training.recursive.model;
     }
 
+    if (!measure_learning(experiment, &training, seconds)
+            || !measure_training_memory(peak_memory)) {
+        return false;
+    }
+
+    if (experiment->variant == FORWARD) {
+        model->forward = training.forward.model;
+        experiment->forward = &model->forward;
+    } else {
+        model->recursive = training.recursive.model;
+        experiment->recursive = &model->recursive;
+    }
+
+    return true;
+}
+
+
+/** @brief Run the selected model with evaluation outside training. */
+static int run_experiment(Variant variant, Configuration config,
+        const char *trace_path) {
+    Experiment experiment = {.variant = variant, .config = config};
+    Model model;
+    double peak_memory;
+    double inference_time;
+    double training_seconds;
+
     if (printf("model,%s\n", variant == FORWARD ? "forward" : "recursive") < 0
-            || puts("epoch,samples,training_seconds,loss") == EOF
+            || printf("config,epochs,%zu,lr,%.9g,min_hops,%u,max_hops,%u,"
+                    "normalizer,%d,nodes,%d,input,%d,hidden,%d,steps,%d,"
+                    "batch,%d,epoch_records,%d,validation_records,%d,"
+                    "test_records,%d,fp_bits,%d\n", config.epochs,
+                    config.rate, config.min_hops, config.max_hops, NN_MAX_HOPS,
+                    NN_NODES, NN_INPUT_COUNT, NN_HIDDEN_COUNT, NN_STEPS,
+                    BATCH, EPOCH_RECORDS, VALIDATION_RECORDS,
+                    VALIDATION_RECORDS, 32) < 0
+            || printf("seeds,model,%" PRIu64 ",training,%" PRIu64
+                    ",validation,%" PRIu64 ",test,%" PRIu64 "\n",
+                    model_seed, training_seed, validation_seed, test_seed) < 0
+            || puts("method,tanh,softmax,cross_entropy,adam,0.9,0.999,1e-8")
+                    == EOF
+            || puts("epoch,samples,training_seconds,loss,validation_loss,"
+                    "validation_accuracy") == EOF
             || fflush(stdout) == EOF
-            || !measure_learning(&experiment)
-            || !measure_training_memory(&peak_memory)) {
+            || !train(&experiment, &model, &training_seconds, &peak_memory)) {
         fputs("Training, progress output or resource measurement failed.\n",
                 stderr);
         return EXIT_FAILURE;
@@ -419,19 +502,53 @@ static int run_experiment(Variant variant, const char *trace_path) {
     Evaluation train = measure_training_loss(&experiment);
     Evaluation validation = measure_validation_loss(&experiment);
 
+    Evaluation test = evaluate(&experiment, test_seed, VALIDATION_RECORDS);
+
     if (!isfinite(train.loss) || !isfinite(validation.loss)
+            || !isfinite(test.loss)
             || !measure_inference(&experiment, &inference_time)) {
         fputs("Final evaluation or inference timing failed.\n", stderr);
         return EXIT_FAILURE;
     }
 
-    printf("parameters,%zu\n", measure_parameters(&experiment));
+    const size_t parameters = measure_parameters(&experiment);
+    const size_t macs = NN_HIDDEN_COUNT * NN_INPUT_COUNT
+            + 2 * NN_STEPS * NN_HIDDEN_COUNT * NN_HIDDEN_COUNT
+            + NN_NODES * NN_HIDDEN_COUNT;
+    const size_t inference_activations = 3 * NN_HIDDEN_COUNT + 2 * NN_NODES;
+    const size_t samples = config.epochs * EPOCH_RECORDS;
+    printf("parameters,%zu\n", parameters);
+    printf("parameter_bytes,%zu\ngradient_bytes,%zu\n",
+            parameters * sizeof(float), parameters * sizeof(float));
+    printf("adam_moment_bytes,%zu\nadam_control_bytes,%zu\n",
+            2 * parameters * sizeof(float), 2 * sizeof(float) + sizeof(size_t));
+    printf("training_trace_bytes,%zu\n", sizeof(NN_Trace));
+    printf("training_backward_workspace_bytes,%zu\n",
+            (3 * NN_HIDDEN_COUNT + NN_NODES) * sizeof(float));
+    printf("inference_activation_bytes,%zu\n"
+            "inference_model_workspace_bytes,%zu\n",
+            inference_activations * sizeof(float),
+            (parameters + inference_activations) * sizeof(float));
+    const size_t backward_macs = NN_HIDDEN_COUNT * NN_INPUT_COUNT
+            + 4 * NN_STEPS * NN_HIDDEN_COUNT * NN_HIDDEN_COUNT
+            + 2 * NN_NODES * NN_HIDDEN_COUNT;
+    printf("backward_dense_macs,%zu\n", backward_macs);
+    printf("forward_macs,%zu\nforward_tanh,%d\nforward_exp,%d\n",
+            macs, (NN_STEPS + 1) * NN_HIDDEN_COUNT, NN_NODES);
+    printf("forward_softmax_subtractions,%d\nforward_softmax_additions,%d\n"
+            "forward_softmax_divisions,1\nforward_softmax_multiplications,%d\n"
+            "forward_softmax_comparisons,%d\n", NN_NODES, NN_NODES,
+            NN_NODES, NN_NODES - 1);
+    printf("training_seconds,%.9f\ntraining_samples_per_second,%.6f\n",
+            training_seconds, (double)samples / training_seconds);
+    printf("test_loss,%.9f\ntest_accuracy,%.9f\n", test.loss, test.accuracy);
     printf("training_peak_mib,%.6f\n", peak_memory);
     printf("training_loss,%.9f\ntraining_accuracy,%.9f\n",
             train.loss, train.accuracy);
     printf("validation_loss,%.9f\nvalidation_accuracy,%.9f\n",
             validation.loss, validation.accuracy);
-    printf("inference_us,%.6f\n", inference_time);
+    printf("inference_us,%.6f\ninference_samples_per_second,%.6f\n",
+            inference_time, 1e6 / inference_time);
 
     FILE *trace_file = NULL;
 
@@ -457,30 +574,98 @@ static int run_experiment(Variant variant, const char *trace_path) {
 }
 
 
-static int run_forward(const char *trace_path) {
-    return run_experiment(FORWARD, trace_path);
+static int run_forward(Configuration config, const char *trace_path) {
+    return run_experiment(FORWARD, config, trace_path);
 }
 
 
-static int run_recursive(const char *trace_path) {
-    return run_experiment(RECURSIVE, trace_path);
+static int run_recursive(Configuration config, const char *trace_path) {
+    return run_experiment(RECURSIVE, config, trace_path);
+}
+
+
+/** @brief Parse a decimal override without accepting overflow or a suffix. */
+static bool parse_size(const char *text, size_t limit, size_t *value) {
+    char *end;
+    errno = 0;
+    uintmax_t parsed = strtoumax(text, &end, 10);
+
+    if (*text < '0' || *text > '9' || *end != '\0' || errno == ERANGE
+            || parsed > limit) {
+        return false;
+    }
+
+    *value = (size_t)parsed;
+    return true;
 }
 
 
 int main(int argc, char **argv) {
-    if (argc == 2 || (argc == 4 && strcmp(argv[2], "--trace") == 0)) {
-        const char *trace_path = argc == 4 ? argv[3] : NULL;
+    Configuration config = {.epochs = EPOCHS, .rate = 0.0001f,
+        .max_hops = NN_MAX_HOPS};
+    const char *trace_path = NULL;
+    Variant variant;
 
-        if (strcmp(argv[1], "--forward") == 0) {
-            return run_forward(trace_path);
+    if (argc < 2) {
+        goto usage;
+    }
+
+    if (strcmp(argv[1], "--forward") == 0) {
+        variant = FORWARD;
+    } else if (strcmp(argv[1], "--recursive") == 0) {
+        variant = RECURSIVE;
+    } else {
+        goto usage;
+    }
+
+    for (int i = 2; i < argc; i += 2) {
+        if (i + 1 >= argc) {
+            goto usage;
         }
 
-        if (strcmp(argv[1], "--recursive") == 0) {
-            return run_recursive(trace_path);
+        const char *option = argv[i];
+        const char *value = argv[i + 1];
+        size_t number;
+
+        if (strcmp(option, "--trace") == 0) {
+            trace_path = value;
+        } else if (strcmp(option, "--epochs") == 0) {
+            if (!parse_size(value, SIZE_MAX / EPOCH_RECORDS, &config.epochs)
+                    || config.epochs == 0) {
+                goto usage;
+            }
+        } else if (strcmp(option, "--lr") == 0) {
+            char *end;
+            errno = 0;
+            config.rate = strtof(value, &end);
+
+            if (end == value || *end != '\0' || errno == ERANGE
+                    || !isfinite(config.rate) || config.rate <= 0.0f) {
+                goto usage;
+            }
+        } else if (strcmp(option, "--min-hops") == 0
+                || strcmp(option, "--max-hops") == 0) {
+            if (!parse_size(value, NN_MAX_HOPS, &number)) {
+                goto usage;
+            }
+
+            if (strcmp(option, "--min-hops") == 0) {
+                config.min_hops = (unsigned int)number;
+            } else {
+                config.max_hops = (unsigned int)number;
+            }
+        } else {
+            goto usage;
         }
     }
 
-    fprintf(stderr, "Usage: %s --forward|--recursive [--trace PATH]\n",
-            argv[0]);
+    if (config.min_hops <= config.max_hops) {
+        return variant == FORWARD ? run_forward(config, trace_path)
+                : run_recursive(config, trace_path);
+    }
+
+usage:
+    fprintf(stderr, "Usage: %s --forward|--recursive [--epochs N] [--lr RATE] "
+            "[--min-hops N] [--max-hops N] [--trace PATH]\n", argv[0]);
     return EXIT_FAILURE;
 }

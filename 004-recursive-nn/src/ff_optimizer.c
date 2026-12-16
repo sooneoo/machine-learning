@@ -13,6 +13,7 @@ static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
     NN_Trace trace;
     float decoder_delta[NN_NODES];
     float delta[2][NN_HIDDEN_COUNT];
+    float encoder_delta[NN_HIDDEN_COUNT] = {0};
     const FF_Network *model = &self->model;
     FF_Network *sum = &self->gradient;
     ff_network_trace(model, record->X, &trace);
@@ -30,6 +31,13 @@ static float backward_sample(FF_Optimizer *self, const Dataset_Record *record) {
                 model->hidden_weights[step - 1], trace.state[step - 1],
                 current, sum->hidden_weights[step - 1],
                 sum->hidden_bias[step - 1], previous);
+        nn_condition_backward(model->input_weights[step - 1], trace.state[0],
+                current, sum->input_weights[step - 1], encoder_delta);
+    }
+
+    /* Merge the chain path with the direct paths before encoder tanh. */
+    for (size_t i = 0; i < NN_HIDDEN_COUNT; i++) {
+        delta[0][i] += encoder_delta[i];
     }
 
     nn_tanh_backward(trace.state[0], delta[0]);
@@ -61,6 +69,20 @@ double ff_optimizer_backward(FF_Optimizer *self, Dataset *dataset,
 }
 
 
+double ff_optimizer_fixed(FF_Optimizer *self,
+        const Dataset_Record *records, size_t count) {
+    double loss = 0.0;
+    memset(&self->gradient, 0, sizeof(self->gradient));
+
+    for (size_t i = 0; i < count; i++) {
+        loss += backward_sample(self, &records[i]);
+    }
+
+    self->count = count;
+    return loss / (double)count;
+}
+
+
 void ff_optimizer_update(FF_Optimizer *self, float rate) {
     NN_AdamStep step = nn_adam_step(&self->first_power, &self->second_power,
             self->count, rate);
@@ -77,6 +99,9 @@ void ff_optimizer_update(FF_Optimizer *self, float rate) {
         nn_adam_update(NN_HIDDEN_COUNT * NN_HIDDEN_COUNT,
                 model->hidden_weights[i], first->hidden_weights[i],
                 second->hidden_weights[i], sum->hidden_weights[i], step);
+        nn_adam_update(NN_HIDDEN_COUNT * NN_HIDDEN_COUNT,
+                model->input_weights[i], first->input_weights[i],
+                second->input_weights[i], sum->input_weights[i], step);
         nn_adam_update(NN_HIDDEN_COUNT, model->hidden_bias[i],
                 first->hidden_bias[i], second->hidden_bias[i],
                 sum->hidden_bias[i], step);

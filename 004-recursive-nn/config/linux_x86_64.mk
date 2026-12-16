@@ -1,7 +1,7 @@
 CC = gcc
 LIB_ROOT ?= ../lib
 CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -pedantic
-CPPFLAGS += -Iinclude -I$(LIB_ROOT)/alloc/include -I$(LIB_ROOT)/unit/include
+CPPFLAGS += $(EXTRA_CPPFLAGS) -Iinclude -I$(LIB_ROOT)/alloc/include -I$(LIB_ROOT)/unit/include
 
 MODEL_OBJ := $(addprefix $(CACHE)/,dataset.o ff_network.o ff_optimizer.o \
 	r_network.o r_optimizer.o)

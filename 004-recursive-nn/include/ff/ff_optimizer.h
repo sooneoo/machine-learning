@@ -34,6 +34,10 @@ void ff_optimizer_init(FF_Optimizer *self, uint64_t seed);
 double ff_optimizer_backward(FF_Optimizer *self, Dataset *dataset,
         size_t count);
 
+/** @brief Accumulate gradients for a fixed batch of count valid records. */
+double ff_optimizer_fixed(FF_Optimizer *self,
+        const Dataset_Record *records, size_t count);
+
 /** @brief Apply Adam once using a previously evaluated, unconsumed batch.
  *  @param self Live optimizer immediately after a successful backward pass.
  *  @param rate Finite positive learning rate.

@@ -6,7 +6,11 @@
 
 #include "dataset/dataset.h"
 
-enum { NN_HIDDEN_COUNT = 64, NN_STEPS = 4 };
+#ifndef NN_DEPTH
+#define NN_DEPTH 4
+#endif
+
+enum { NN_HIDDEN_COUNT = 64, NN_STEPS = NN_DEPTH };
 
 /** @brief All states for one training or diagnostic forward pass. */
 typedef struct {

@@ -4,7 +4,7 @@
 #include "dataset/dataset.h"
 #include "nn/detail/random.h"
 
-_Static_assert(NN_NODES == 16 && NN_MAX_HOPS == 4,
+_Static_assert(NN_NODES == 16,
         "Power-of-two draws below depend on the fixed experiment sizes");
 
 Dataset_Record *dataset_record(Dataset *self) {
@@ -12,8 +12,16 @@ Dataset_Record *dataset_record(Dataset *self) {
     Dataset_Record *record = &self->record;
     const unsigned int start = (unsigned int)(nn_random_next(&self->rng_state)
             >> 60);
-    const unsigned int hops = 1u + (unsigned int)(
-            nn_random_next(&self->rng_state) >> 62);
+    const uint64_t span = self->max_hops - self->min_hops + 1u;
+    const uint64_t limit = (UINT64_C(0) - span) % span;
+    uint64_t draw;
+
+    /* Reject the short prefix so each residue has the same multiplicity. */
+    do {
+        draw = nn_random_next(&self->rng_state);
+    } while (draw < limit);
+
+    const unsigned int hops = self->min_hops + (unsigned int)(draw % span);
     unsigned int end = start;
 
     *record = (Dataset_Record){0};
