@@ -3,8 +3,9 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `005-BNN` |
-| Revize | 2 |
-| Stav | Implementace schválena. Výsledky a návrh závěru k posouzení. |
+| Revize | 3 |
+| Datum | 2026-12-17 |
+| Stav | Experiment uzavřen, závěr schválen |
 | Referenční implementace E02 | `cdf9550` |
 
 ## Cíl a rozsah
@@ -345,8 +346,6 @@ identitu. Tyto dva průměry popisují pouze dokončené běhy.
 
 ## Závěr
 
-*Stav závěru je návrh k odsouhlasení.*
-
 Čistý neuron je pro Iris použitelný v malé síti (H01).
 Odstranění tanh snižuje analytické náklady aktivace a při
 stejné široké topologii se projevilo nižší latencí vůči BN
@@ -358,10 +357,19 @@ měření ukazují, že se při větší hloubce může hůře promítnout
 do dosažené přesnosti i do stability (H04). Vhodnost PBN
 pro dynamický neuronový graf zůstává otevřená (H05).
 
-Závěr omezuje velikost Iris, jedno dělení dat převzaté z E02
-a jediný měřený počítač. Minima platí v testovaném rastru.
-Další ověření může zahrnout nezávislá dělení nebo úlohy,
-v nichž lze přímo měřit přínos kompozice polynomů.
+PBN je konkrétním příkladem obecného popisu
+$\hat y=f(x,w)$, kde $x$ jsou vstupy a $w$ zahrnuje synaptické
+váhy, biasy i koeficienty polynomů. Skládání parametrizovaných
+funkcí umožňuje popsat architekturu, její trénování a náklady
+ve společném matematickém rámci. Na Iris přinesla tato volba
+model s 15 parametry, který u všech pěti seedů dosáhl alespoň
+90 % validační přesnosti. Při hloubce 4 však selhalo 10 ze
+40 hlavních běhů PBN. Reprezentační schopnost a stabilita
+trénování tak vyžadují vlastní ověření.
+
+[Společný závěr E02](specifikace-bnn.md#závěr) popisuje možnosti
+navazující teorie. Naměřená minima platí v testovaném rastru
+na jednom rozdělení Iris a jednom měřeném počítači.
 
 ## Slovník pojmů
 

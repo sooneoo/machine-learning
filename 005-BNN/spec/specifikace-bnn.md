@@ -3,9 +3,9 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `005-BNN` |
-| Revize | 3 |
-| Datum | 2026-12-16 |
-| Stav | Implementace a měření ověřeny, závěr k posouzení |
+| Revize | 4 |
+| Datum | 2026-12-17 |
+| Stav | Experiment uzavřen, závěr schválen |
 | Výchozí stav reference E01 | `22f20d9` |
 
 ## Cíl a rozsah
@@ -450,8 +450,6 @@ a samotných křivek určit nelze.
 
 ## Závěr
 
-*Stav závěru je návrh k odsouhlasení.*
-
 Kubický Bézierův neuron přidává schopnost nemonotónní skalární
 transformace a při inicializaci reprodukuje tanh (H01).
 Měření Iris nepotvrdilo soustavný přínos pro kvalitu celé sítě.
@@ -464,11 +462,29 @@ výhodu generalizace (H04). Dražší Bézierův výpočet se u
 nejmenších modelů s cílovou přesností nevyrovnal zmenšením sítě
 (H05).
 
-Závěr platí pro Iris, jednu stratifikovanou dělicí sadu, pět
-seedů inicializace a měřený hardware. Malý validační a testovací
-vzorek omezuje citlivost srovnání. Další ověření může použít více
-předem určených rozdělení a úlohu, jejíž řešení vyžaduje
-nemonotónní transformace v omezeném parametrickém rozpočtu.
+Společným závěrem E02 a E02.1 je, že vážený součet následovaný
+aktivační funkcí je jednou z možných konstrukcí sítě. Obecněji
+lze nelineární trénovatelný model popsat parametrizovanou funkcí
+
+$$
+\hat y=f(x,w),
+$$
+
+kde $\hat y$ je predikce, $x$ je vektor vstupů a $w$ je vektor
+trénovatelných parametrů. Model lze stavět skládáním dílčích
+funkcí $f_\ell(\,\cdot\,,w_\ell)$, jejichž parametry $w_\ell$
+jsou součástí $w$. Výstup jedné funkce pak vstupuje do další
+a výsledná funkce má vnořenou strukturu.
+
+Tento pohled otevírá prostor pro matematickou teorii, která
+propojí volbu dílčích funkcí, parametrizaci a způsob skládání
+s průchodem gradientů a podmínkami pro stabilní trénování.
+Stejný popis umožňuje zkoumat, jaké funkce daná skladba dokáže
+reprezentovat a jaké výpočetní a paměťové náklady vyžaduje její
+vyhodnocení. Výsledky [E02.1](specifikace-pbn.md#závěr) dávají
+konkrétní příklad přínosu malého polynomiálního modelu i rizik
+hlubší kompozice. Naměřené srovnání platí pro jedno rozdělení
+Iris, pět seedů inicializace a měřený hardware.
 
 ## Slovník pojmů
 
@@ -482,3 +498,4 @@ nemonotónní transformace v omezeném parametrickém rozpočtu.
 | MAC | Násobení a přičtení součinu do akumulátoru při hustém výpočtu. |
 | RSS | Rezidentní paměť procesu, která zahrnuje i režii mimo síť. |
 | Centrální diference | Odhad derivace porovnáním ztrát po kladné a záporné změně parametru. |
+| Kompozice funkcí | Skládání dílčích parametrizovaných funkcí, kdy se výstup jedné použije jako vstup následující. |
