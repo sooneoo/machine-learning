@@ -1,0 +1,7 @@
+PROJECT_NAME           = "006-RRN"
+OUTPUT_DIRECTORY       = .cache/doxygen
+INPUT                  = include src
+RECURSIVE              = YES
+OPTIMIZE_OUTPUT_FOR_C  = YES
+GENERATE_LATEX         = NO
+QUIET                  = YES
