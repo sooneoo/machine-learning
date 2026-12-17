@@ -6,9 +6,9 @@ CFLAGS += -std=c11 -O2 -Wall -Wextra -Werror -pedantic
 FF_GRID := 1_0 2_0 3_0 4_0 1_1 2_1 3_1 4_1 1_2 2_2 3_2 4_2 \
 	1_4 2_4 3_4 4_4 6_4 8_4 12_4 16_4
 FF_OBJ := $(addprefix $(CACHE)/ff_,$(addsuffix .o,$(FF_GRID)))
-RRN_OBJ := $(CACHE)/rrn_network.o $(CACHE)/rrn_optimizer.o
+RRN_OBJ := $(CACHE)/rrn_network.o $(CACHE)/rrn_optimizer.o $(CACHE)/budget.o
 OBJ := $(RRN_OBJ) $(FF_OBJ) $(addprefix $(CACHE)/,main.o benchmark.o \
-	rrn_benchmark.o dataset.o hal_linux_x86_64.o)
+	rrn_benchmark.o budget_benchmark.o dataset.o hal_linux_x86_64.o)
 TEST_OBJ := $(RRN_OBJ) $(CACHE)/test_main.o $(CACHE)/unit.o
 TEST_OUTPUT := $(RELEASE)/rrn_test
 

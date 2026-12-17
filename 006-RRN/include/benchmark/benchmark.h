@@ -22,6 +22,7 @@ typedef struct {
     size_t steps;
     float penalty;
     bool adaptive;
+    bool validation_only;
 } Condition;
 
 /** @brief Parameter and scratch-memory facts of a compiled specialization. */

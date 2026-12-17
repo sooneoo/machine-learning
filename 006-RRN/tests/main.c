@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "rrn/rrn_optimizer.h"
+#include "rrn/budget.h"
 #include "unit/unit.h"
 
 typedef struct {
@@ -286,6 +287,160 @@ static bool invalid(char *error, size_t error_size) {
 }
 
 
+static bool compact_layouts(char *error, size_t error_size) {
+    const size_t counts[] = {28, 25, 22, 17, 15, 14, 13, 16, 16};
+
+    for (size_t i = 0; i < BUDGET_PROFILES; i++) {
+        Budget_Layout adaptive = budget_layout((Budget_Profile)i, 15, true);
+        Budget_Layout fixed = budget_layout((Budget_Profile)i, 15, false);
+        TEST_ASSERT(adaptive.parameters == counts[i], "Adaptive budget count");
+        TEST_ASSERT(fixed.parameters == counts[i] - fixed.states - 1,
+                "Fixed layout omits the router");
+    }
+
+    for (unsigned int mask = 1; mask < 16; mask++) {
+        Budget_Layout layout = budget_layout(BUDGET_FIXED2, mask, true);
+        size_t inputs = 0;
+        size_t expected[NN_INPUT_COUNT];
+
+        for (size_t i = 0; i < NN_INPUT_COUNT; i++) {
+            if ((mask & (1u << i)) != 0) {
+                expected[inputs++] = i;
+            }
+        }
+
+        TEST_ASSERT(layout.input_count == inputs
+                && layout.parameters == 5 + 2 * inputs,
+                "Feature selection must reduce the allocated coefficients");
+
+        for (size_t i = 0; i < inputs; i++) {
+            TEST_ASSERT(layout.features[i] == expected[i], "Feature order");
+        }
+    }
+
+    return true;
+}
+
+
+static bool compact_reference(char *error, size_t error_size) {
+    Parameters reference;
+    Budget_Layout layout = budget_layout(BUDGET_DENSE3, 15, true);
+    float flat[RRN_PARAMETERS];
+    float sum[RRN_PARAMETERS] = {0};
+    RRN_Trace original;
+    RRN_Trace compact;
+    rrn_network_init(&reference.network, &reference.router, 42);
+    budget_init(&layout, flat, 42);
+    rrn_training_trace(&reference.network, &reference.router, &record, 4, 0,
+            &original);
+    budget_trace(&layout, flat, &record, 4, &compact);
+    TEST_ASSERT(memcmp(original.h, compact.h, 4 * sizeof(original.h[0])) == 0,
+            "The dense layout must preserve reference logits exactly");
+    TEST_ASSERT(memcmp(original.mass, compact.mass, 4 * sizeof(float)) == 0,
+            "The dense layout must preserve halt mass");
+    Parameters reference_gradient = {0};
+    rrn_accumulate(&reference.network, &reference.router, &record, 4, 0,
+            &original, &reference_gradient.network, &reference_gradient.router);
+    budget_gradient(&layout, flat, &record, 4, &compact, sum);
+    TEST_ASSERT(memcmp(sum, reference_gradient.network.wx,
+            sizeof(reference_gradient.network.wx)) == 0, "Encoder gradient");
+    TEST_ASSERT(memcmp(sum + 12, reference_gradient.network.b,
+            sizeof(reference_gradient.network.b)) == 0, "Bias gradient");
+    TEST_ASSERT(memcmp(sum + 15, reference_gradient.network.wh,
+            sizeof(reference_gradient.network.wh)) == 0, "Recurrence gradient");
+    TEST_ASSERT(memcmp(sum + 24, reference_gradient.router.w,
+            sizeof(reference_gradient.router.w)) == 0, "Router gradient");
+    TEST_ASSERT(sum[27] == reference_gradient.router.b, "Router bias gradient");
+    return true;
+}
+
+
+/** @brief Independently compute the compact objective using FP64. */
+static double compact_objective(const Budget_Layout *layout, const double *p) {
+    bool adaptive = layout->router_offset < layout->parameters;
+    double previous[NN_CLASSES] = {0};
+    double objective = 0.0;
+    double survival = 1.0;
+
+    for (size_t t = 0; t < 4; t++) {
+        double h[NN_CLASSES] = {0};
+
+        for (size_t j = 0; j < layout->states; j++) {
+            h[j] = p[layout->states * layout->input_count + j];
+
+            for (size_t i = 0; i < layout->input_count; i++) {
+                h[j] += p[j * layout->input_count + i]
+                        * record.X[layout->features[i]];
+            }
+        }
+
+        for (size_t i = 0; i < layout->edge_count; i++) {
+            Budget_Edge edge = layout->edges[i];
+            double w = edge.index < 0 ? edge.scale
+                    : edge.scale * p[layout->recurrent_offset + edge.index];
+            h[edge.row] += w * previous[edge.column];
+        }
+
+        double q = t == 3 ? 1.0 : 0.0;
+
+        if (adaptive && t != 3) {
+            double score = p[layout->router_offset + layout->states];
+
+            for (size_t j = 0; j < layout->states; j++) {
+                score += p[layout->router_offset + j] * h[j];
+            }
+
+            q = 1.0 / (1.0 + exp(-score));
+        }
+
+        double sum = exp(h[0]) + exp(h[1]) + exp(h[2]);
+        objective += survival * q * (log(sum) - h[1]);
+        survival *= 1.0 - q;
+        memcpy(previous, h, sizeof(h));
+    }
+
+    return objective;
+}
+
+
+static bool compact_gradients(char *error, size_t error_size) {
+    for (size_t profile = 0; profile < BUDGET_PROFILES; profile++) {
+        for (size_t adaptive = 0; adaptive < 2; adaptive++) {
+            unsigned int mask = profile == BUDGET_FIXED2 ? 4 : 15;
+            Budget_Layout layout = budget_layout((Budget_Profile)profile, mask,
+                    adaptive != 0);
+            float p[RRN_PARAMETERS];
+            float gradient[RRN_PARAMETERS] = {0};
+            double reference[RRN_PARAMETERS];
+            RRN_Trace trace;
+            budget_init(&layout, p, 43);
+            budget_trace(&layout, p, &record, 4, &trace);
+            budget_gradient(&layout, p, &record, 4, &trace, gradient);
+
+            for (size_t j = 0; j < layout.parameters; j++) {
+                reference[j] = p[j];
+            }
+
+            for (size_t j = 0; j < layout.parameters; j++) {
+                const double step = 1e-4;
+                reference[j] = p[j] + step;
+                double plus = compact_objective(&layout, reference);
+                reference[j] = p[j] - step;
+                double minus = compact_objective(&layout, reference);
+                reference[j] = p[j];
+                double expected = (plus - minus) / (2 * step);
+                TEST_ASSERT_MSG(fabs(gradient[j] - expected)
+                        < 2e-6 + 2e-4 * fabs(expected),
+                        "profile=%zu adaptive=%zu param=%zu got %.8g vs %.8g",
+                        profile, adaptive, j, gradient[j], expected);
+            }
+        }
+    }
+
+    return true;
+}
+
+
 int main(void) {
     const TestCase cases[] = {
         {"Shared affine forward and reset", forward},
@@ -295,7 +450,10 @@ int main(void) {
         {"Halting probability mass", mass},
         {"BPTT and router against FP64 finite differences", gradients},
         {"Adam updates active parameters", optimizer},
-        {"Nonfinite loss detection boundary", invalid}
+        {"Nonfinite loss detection boundary", invalid},
+        {"Compact layout and feature budgets", compact_layouts},
+        {"Compact dense layout matches the reference", compact_reference},
+        {"Compact sparse and tied gradients", compact_gradients}
     };
     const TestSuite suite = {"RRN", cases, sizeof(cases) / sizeof(cases[0])};
     size_t passed = 0;

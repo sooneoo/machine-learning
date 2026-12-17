@@ -5,6 +5,8 @@ rekurencí a referenční dopřednou sítí z 005-BNN na klasifikaci Iris.
 
 [Česká specifikace, výsledky a grafy](spec/specifikace-rrn.md)
 
+[Minimální parametrický rozpočet, výsledky a grafy](spec/specifikace-rrn-rozpocet.md)
+
 ## Sestavení, test a měření
 
 Z adresáře `006-RRN` na `linux_x86_64` spusťte:
@@ -28,4 +30,12 @@ Grafy a kontrolu shody původního FFN lze obnovit z naměřených CSV:
 ```sh
 python3 scripts/plot-results.py .cache/linux_x86_64/results spec
 python3 scripts/verify-reference.py .cache/linux_x86_64/results .cache/data/iris.data
+```
+
+Navazující měření rozpočtu používá stejný sestavený runner. Po
+validačním průzkumu přehraje vybrané konfigurace pro oddělený test.
+
+```sh
+python3 -B scripts/run-budget.py .cache/linux_x86_64/release/rrn .cache/data/iris.data .cache/linux_x86_64/budget-results
+python3 -B scripts/plot-budget.py .cache/linux_x86_64/budget-results spec
 ```

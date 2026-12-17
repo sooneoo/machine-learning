@@ -451,12 +451,13 @@ bool benchmark_finish(const Condition *condition, const Model_Ops *ops,
     const char *const names[] = {"train", "validation", "test"};
     const char *const checkpoints[] = {"final", "best"};
     const void *const models[] = {final, best};
+    size_t splits = condition->validation_only ? 2 : 3;
 
     for (size_t checkpoint = 0; checkpoint < 2; checkpoint++) {
         size_t first = 0;
         size_t epoch = checkpoint == 0 ? BENCH_EPOCHS : learning->best_epoch;
 
-        for (size_t split = 0; split < 3; split++) {
+        for (size_t split = 0; split < splits; split++) {
             Evaluation score = evaluate(condition, ops, models[checkpoint],
                     data, first, counts[split], epoch, checkpoints[checkpoint],
                     names[split], false);

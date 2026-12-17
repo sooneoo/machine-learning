@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "benchmark/ff_grid.h"
+#include "benchmark/budget_plan.h"
 
 typedef bool (*Run)(const Condition *, uint64_t, Dataset *);
 
@@ -14,9 +15,11 @@ typedef struct {
     Run run;
 } Planned;
 
-#define FF_ROW(w, d) {{"forward", w, d, 0, 0.0f, false}, run_ff_##w##_##d},
-#define FIXED(name, k) {{name, 0, 0, k, 0.0f, false}, run_rrn}
-#define ADAPTIVE(k, price) {{"rrn-adaptive", 0, 0, k, price, true}, run_rrn}
+#define FF_ROW(w, d) \
+    {{"forward", w, d, 0, 0.0f, false, false}, run_ff_##w##_##d},
+#define FIXED(name, k) {{name, 0, 0, k, 0.0f, false, false}, run_rrn}
+#define ADAPTIVE(k, price) \
+    {{"rrn-adaptive", 0, 0, k, price, true, false}, run_rrn}
 
 static const Planned plan[] = {
     FF_GRID(FF_ROW)
@@ -70,7 +73,51 @@ static bool number(const char *text, uint64_t max, uint64_t *value) {
 }
 
 
+/** @brief Dispatch one configured budget run in its own process. */
+static int budget_command(int argc, char **argv) {
+    uint64_t profile;
+    uint64_t features;
+    uint64_t seed;
+    bool held_out = argc == 8 && strcmp(argv[7], "--test") == 0;
+
+    if ((argc != 7 && !held_out)
+            || !number(argv[2], BUDGET_PROFILES - 1, &profile)
+            || !number(argv[3], 15, &features) || features == 0
+            || !number(argv[5], 46, &seed) || seed < 42) {
+        fputs("Usage: rrn --budget-run PROFILE MASK fixed|adaptive SEED PATH "
+                "[--test]\n", stderr);
+        return EXIT_FAILURE;
+    }
+
+    bool adaptive = strcmp(argv[4], "adaptive") == 0;
+
+    if ((!adaptive && strcmp(argv[4], "fixed") != 0)
+            || (profile != BUDGET_FIXED2 && features != 15)) {
+        return EXIT_FAILURE;
+    }
+
+    Dataset data;
+
+    if (!dataset_load(&data, argv[6], BENCH_SPLIT_SEED, BENCH_SHUFFLE_SEED)) {
+        puts("failure,0,0,dataset");
+        return EXIT_FAILURE;
+    }
+
+    return run_budget((Budget_Profile)profile, (unsigned int)features,
+            adaptive, held_out, seed, &data) ? EXIT_SUCCESS : EXIT_FAILURE;
+}
+
+
 int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--budget-list") == 0) {
+        budget_list();
+        return EXIT_SUCCESS;
+    }
+
+    if (argc >= 2 && strcmp(argv[1], "--budget-run") == 0) {
+        return budget_command(argc, argv);
+    }
+
     if (argc == 2 && strcmp(argv[1], "--list") == 0) {
         list_plan();
         return EXIT_SUCCESS;
