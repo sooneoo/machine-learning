@@ -1,0 +1,143 @@
+/** @file main.c @brief Single runner for the fixed configuration plan. */
+#include <inttypes.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "benchmark/ff_grid.h"
+#include "benchmark/models.h"
+
+typedef bool (*Reference_Run)(const Condition *, uint64_t, Dataset *);
+
+typedef struct {
+    Reference_Run run;
+    size_t width, depth;
+} Reference;
+
+#define REFERENCE(w, d) {run_ff_##w##_##d, w, d},
+static const Reference references[] = {FF_GRID(REFERENCE)};
+enum { ORIGINALS = sizeof(references) / sizeof(references[0]) };
+
+
+/** @brief Enumerate the reduced and two-logit references deterministically. */
+static bool control_at(size_t index, unsigned int *mask, size_t *width,
+        size_t *heads) {
+    for (*mask = 1; *mask <= 15; (*mask)++) {
+        for (*width = 1; *width <= 3; (*width)++) {
+            for (*heads = 2; *heads <= 3; (*heads)++) {
+                if (*mask == 15 && *heads == 3) {
+                    continue;
+                }
+
+                if (index-- == 0) {
+                    return true;
+                }
+            }
+        }
+    }
+
+    return false;
+}
+
+
+static size_t input_count(unsigned int mask) {
+    size_t result = 0;
+
+    for (size_t j = 0; j < NN_INPUT_COUNT; j++) {
+        result += (mask >> j) & 1u;
+    }
+
+    return result;
+}
+
+
+static void list_plan(void) {
+    puts("kind,index,name,family,mask,heads,width,depth,base,parameters");
+
+    for (size_t i = 0; i < ORIGINALS; i++) {
+        size_t w = references[i].width;
+        size_t d = references[i].depth;
+        size_t count = d * (2 * w * w + w) + 8 * w + NN_CLASSES;
+        printf("reference,%zu,ff-%zu-%zu,ffn,15,3,%zu,%zu,,%zu\n", i, w, d,
+                w, d, count);
+    }
+
+    for (size_t i = 0;; i++) {
+        unsigned int mask;
+        size_t w;
+        size_t heads;
+
+        if (!control_at(i, &mask, &w, &heads)) {
+            break;
+        }
+
+        size_t count = (input_count(mask) + 1) * w + (w + 1) * heads;
+        printf("control,%zu,ff-control-%u-%zu-%zu,ffn,%u,%zu,%zu,0,,%zu\n",
+                i, mask, w, heads, mask, heads, w, count);
+    }
+
+    for (size_t i = 0; i < fma_candidate_count; i++) {
+        const Fma_Candidate *model = &fma_candidates[i];
+        printf("graph,%zu,%s,%s,%u,%u,,,%s,%u\n", i, model->name,
+                model->family, model->mask, model->heads, model->base,
+                model->graph.param_count);
+    }
+}
+
+
+static bool number(const char *text, uint64_t limit, uint64_t *value) {
+    char *end;
+
+    if (*text < '0' || *text > '9') {
+        return false;
+    }
+
+    *value = strtoumax(text, &end, 10);
+    return *end == '\0' && *value <= limit;
+}
+
+
+int main(int argc, char **argv) {
+    if (argc == 2 && strcmp(argv[1], "--list") == 0) {
+        list_plan();
+        return EXIT_SUCCESS;
+    }
+
+    uint64_t index;
+    uint64_t seed;
+    uint64_t split;
+
+    if ((argc != 7 && argc != 8) || strcmp(argv[1], "--run") != 0
+            || !number(argv[3], 4096, &index) || !number(argv[4], 46, &seed)
+            || seed < 42 || !number(argv[5], 53, &split) || split < 51
+            || (argc == 8 && strcmp(argv[7], "--test") != 0)) {
+        fputs("Usage: fma --list | --run KIND INDEX SEED SPLIT DATA [--test]\n",
+                stderr);
+        return EXIT_FAILURE;
+    }
+
+    Dataset data;
+
+    if (!dataset_load(&data, argv[6], split, BENCH_SHUFFLE_SEED)) {
+        puts("failure,0,0,dataset");
+        return EXIT_FAILURE;
+    }
+
+    const Condition condition = {.validation_only = argc == 7};
+    bool ok = false;
+
+    if (strcmp(argv[2], "graph") == 0 && index < fma_candidate_count) {
+        ok = run_graph(&condition, &fma_candidates[index], seed, &data);
+    } else if (strcmp(argv[2], "reference") == 0 && index < ORIGINALS) {
+        ok = references[index].run(&condition, seed, &data);
+    } else if (strcmp(argv[2], "control") == 0) {
+        unsigned int mask;
+        size_t width;
+        size_t heads;
+
+        if (control_at(index, &mask, &width, &heads)) {
+            ok = run_small_ff(&condition, mask, width, heads, seed, &data);
+        }
+    }
+
+    return ok ? EXIT_SUCCESS : EXIT_FAILURE;
+}
