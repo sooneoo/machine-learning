@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1115" height="400" viewBox="0 0 1115 400" role="img">
+<title>E02.1 • stabilita čisté Bézierovy sítě</title>
+<rect width="1115" height="400" fill="#ffffff"/>
+<g font-family="DejaVu Sans,sans-serif">
+<text x="26" y="34" font-size="23" fill="#263c4a">E02.1 • stabilita čisté Bézierovy sítě</text>
+<text x="26" y="60" font-size="13" fill="#263c4a">Iris · šířka 2 · medián pěti seedů z maxim vrstev · trénovací data · Adam 0,001 · dávka 16</text>
+<polyline points="28.00,83.00 52.00,83.00" fill="none" stroke="#1e6e9a" stroke-width="3"/>
+<text x="60" y="87" font-size="12" fill="#263c4a">K=0</text>
+<polyline points="118.00,83.00 142.00,83.00" fill="none" stroke="#b85536" stroke-width="3"/>
+<text x="150" y="87" font-size="12" fill="#263c4a">K=1</text>
+<polyline points="208.00,83.00 232.00,83.00" fill="none" stroke="#258155" stroke-width="3"/>
+<text x="240" y="87" font-size="12" fill="#263c4a">K=2</text>
+<polyline points="298.00,83.00 322.00,83.00" fill="none" stroke="#7046a0" stroke-width="3"/>
+<text x="330" y="87" font-size="12" fill="#263c4a">K=4</text>
+<text x="62" y="121" font-size="15" fill="#263c4a">Maximum |z| (log)</text>
+<polyline points="62.00,323.00 348.00,323.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="25" y="327.0" font-size="10" fill="#263c4a">1</text>
+<polyline points="62.00,276.25 348.00,276.25" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="25" y="280.25" font-size="10" fill="#263c4a">10</text>
+<polyline points="62.00,229.50 348.00,229.50" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="25" y="233.5" font-size="10" fill="#263c4a">100</text>
+<polyline points="62.00,182.75 348.00,182.75" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="25" y="186.75" font-size="10" fill="#263c4a">1000</text>
+<polyline points="62.00,136.00 348.00,136.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="25" y="140.0" font-size="10" fill="#263c4a">10000</text>
+<text x="57.0" y="341" font-size="11" fill="#263c4a">0</text>
+<text x="200.0" y="341" font-size="11" fill="#263c4a">500</text>
+<text x="343.0" y="341" font-size="11" fill="#263c4a">1000</text>
+<text x="186.0" y="359" font-size="12" fill="#263c4a">Epocha</text>
+<polyline points="62.00,300.33 90.60,292.99 119.20,293.46 147.80,291.09 176.40,290.02 205.00,289.36 233.60,288.93 262.20,288.61 290.80,288.35 319.40,288.11 348.00,287.90" fill="none" stroke="#1e6e9a" stroke-width="2"/>
+<polyline points="62.00,294.12 90.60,253.17 119.20,252.94 147.80,252.54 176.40,252.50 205.00,252.43 233.60,252.32 262.20,252.19 290.80,252.03 319.40,251.84 348.00,251.67" fill="none" stroke="#b85536" stroke-width="2"/>
+<polyline points="62.00,285.20 90.60,227.08 119.20,204.85 147.80,200.04 176.40,194.58 205.00,185.47 233.60,181.68 262.20,180.74 290.80,180.57 319.40,180.39 348.00,180.11" fill="none" stroke="#258155" stroke-width="2"/>
+<polyline points="62.00,279.14 90.60,178.32" fill="none" stroke="#7046a0" stroke-width="2"/>
+<text x="416" y="121" font-size="15" fill="#263c4a">Maximum |h| (log)</text>
+<polyline points="416.00,323.00 702.00,323.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="327.0" font-size="10" fill="#263c4a">1</text>
+<polyline points="416.00,302.22 702.00,302.22" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="306.22222222222223" font-size="10" fill="#263c4a">10</text>
+<polyline points="416.00,281.44 702.00,281.44" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="285.44444444444446" font-size="10" fill="#263c4a">100</text>
+<polyline points="416.00,260.67 702.00,260.67" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="264.6666666666667" font-size="10" fill="#263c4a">1000</text>
+<polyline points="416.00,239.89 702.00,239.89" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="243.88888888888889" font-size="10" fill="#263c4a">10000</text>
+<polyline points="416.00,219.11 702.00,219.11" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="223.11111111111111" font-size="10" fill="#263c4a">100000</text>
+<polyline points="416.00,198.33 702.00,198.33" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="202.33333333333331" font-size="10" fill="#263c4a">1e+06</text>
+<polyline points="416.00,177.56 702.00,177.56" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="181.55555555555554" font-size="10" fill="#263c4a">1e+07</text>
+<polyline points="416.00,156.78 702.00,156.78" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="160.77777777777777" font-size="10" fill="#263c4a">1e+08</text>
+<polyline points="416.00,136.00 702.00,136.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="379" y="140.0" font-size="10" fill="#263c4a">1e+09</text>
+<text x="411.0" y="341" font-size="11" fill="#263c4a">0</text>
+<text x="554.0" y="341" font-size="11" fill="#263c4a">500</text>
+<text x="697.0" y="341" font-size="11" fill="#263c4a">1000</text>
+<text x="540.0" y="359" font-size="12" fill="#263c4a">Epocha</text>
+<polyline points="416.00,312.93 444.60,284.83 473.20,276.34 501.80,274.61 530.40,271.70 559.00,269.54 587.60,268.72 616.20,268.09 644.80,267.28 673.40,266.51 702.00,265.88" fill="none" stroke="#1e6e9a" stroke-width="2"/>
+<polyline points="416.00,310.16 444.60,233.96 473.20,232.79 501.80,232.62 530.40,232.52 559.00,232.40 587.60,232.28 616.20,232.17 644.80,232.07 673.40,231.94 702.00,231.71" fill="none" stroke="#b85536" stroke-width="2"/>
+<polyline points="416.00,306.20 444.60,214.41 473.20,181.79 501.80,173.88 530.40,165.46 559.00,152.98 587.60,147.73 616.20,145.17 644.80,144.92 673.40,144.67 702.00,144.28" fill="none" stroke="#258155" stroke-width="2"/>
+<polyline points="416.00,303.51 444.60,146.19" fill="none" stroke="#7046a0" stroke-width="2"/>
+<text x="770" y="121" font-size="15" fill="#263c4a">Norma gradientu L₂ (log)</text>
+<polyline points="770.00,323.00 1056.00,323.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="327.0" font-size="10" fill="#263c4a">0.001</text>
+<polyline points="770.00,296.29 1056.00,296.29" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="300.2857142857143" font-size="10" fill="#263c4a">0.01</text>
+<polyline points="770.00,269.57 1056.00,269.57" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="273.57142857142856" font-size="10" fill="#263c4a">0.1</text>
+<polyline points="770.00,242.86 1056.00,242.86" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="246.85714285714286" font-size="10" fill="#263c4a">1</text>
+<polyline points="770.00,216.14 1056.00,216.14" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="220.14285714285714" font-size="10" fill="#263c4a">10</text>
+<polyline points="770.00,189.43 1056.00,189.43" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="193.42857142857142" font-size="10" fill="#263c4a">100</text>
+<polyline points="770.00,162.71 1056.00,162.71" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="166.71428571428572" font-size="10" fill="#263c4a">1000</text>
+<polyline points="770.00,136.00 1056.00,136.00" fill="none" stroke="#dde7ee" stroke-width="1"/>
+<text x="733" y="140.0" font-size="10" fill="#263c4a">10000</text>
+<text x="765.0" y="341" font-size="11" fill="#263c4a">0</text>
+<text x="908.0" y="341" font-size="11" fill="#263c4a">500</text>
+<text x="1051.0" y="341" font-size="11" fill="#263c4a">1000</text>
+<text x="894.0" y="359" font-size="12" fill="#263c4a">Epocha</text>
+<polyline points="770.00,228.99 798.60,260.02 827.20,265.49 855.80,274.73 884.40,273.17 913.00,287.19 941.60,288.86 970.20,290.47 998.80,296.88 1027.40,303.09 1056.00,310.82" fill="none" stroke="#1e6e9a" stroke-width="2"/>
+<polyline points="770.00,228.11 798.60,255.71 827.20,255.11 855.80,253.33 884.40,267.07 913.00,272.66 941.60,276.31 970.20,279.74 998.80,283.17 1027.40,285.67 1056.00,295.33" fill="none" stroke="#b85536" stroke-width="2"/>
+<polyline points="770.00,196.93 798.60,250.25 827.20,254.66 855.80,263.67 884.40,265.84 913.00,269.59 941.60,279.05 970.20,284.52 998.80,290.07 1027.40,297.28 1056.00,316.04" fill="none" stroke="#258155" stroke-width="2"/>
+<polyline points="770.00,197.21 798.60,147.89" fill="none" stroke="#7046a0" stroke-width="2"/>
+</g>
+</svg>
