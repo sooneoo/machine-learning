@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="490" viewBox="0 0 1000 490" role="img">
+<title>Vývoj routování na validaci</title>
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="sans-serif" fill="#19252d">
+<text x="36" y="40" text-anchor="start" font-size="26">Vývoj routování na validaci</text>
+<text x="36" y="67" text-anchor="start" font-size="13">Iris 90/30/30 · dávka 16 · Adam 0,001 · medián seedů 42–46 · gcc (GCC) 16.2.1, Linux x86-64, Core i5-12500H</text>
+<text x="78.0" y="100" text-anchor="start" font-size="15">Počet tvrdých iterací</text>
+<path d="M 78.0 370.0 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="374.0" text-anchor="end" font-size="13">1</text>
+<path d="M 78.0 333.57142857142856 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="337.57142857142856" text-anchor="end" font-size="13">2</text>
+<path d="M 78.0 297.1428571428571 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="301.1428571428571" text-anchor="end" font-size="13">3</text>
+<path d="M 78.0 260.7142857142857 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="264.7142857142857" text-anchor="end" font-size="13">4</text>
+<path d="M 78.0 224.28571428571428 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="228.28571428571428" text-anchor="end" font-size="13">5</text>
+<path d="M 78.0 187.85714285714286 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="191.85714285714286" text-anchor="end" font-size="13">6</text>
+<path d="M 78.0 151.42857142857142 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="155.42857142857142" text-anchor="end" font-size="13">7</text>
+<path d="M 78.0 115.0 H 468.0" stroke="#d7dce0"/>
+<text x="70.0" y="119.0" text-anchor="end" font-size="13">8</text>
+<path d="M 78.0 115 V 370" stroke="#ecedef"/>
+<text x="78.0" y="390" text-anchor="middle" font-size="13">0</text>
+<path d="M 175.5 115 V 370" stroke="#ecedef"/>
+<text x="175.5" y="390" text-anchor="middle" font-size="13">250</text>
+<path d="M 273.0 115 V 370" stroke="#ecedef"/>
+<text x="273.0" y="390" text-anchor="middle" font-size="13">500</text>
+<path d="M 370.5 115 V 370" stroke="#ecedef"/>
+<text x="370.5" y="390" text-anchor="middle" font-size="13">750</text>
+<path d="M 468.0 115 V 370" stroke="#ecedef"/>
+<text x="468.0" y="390" text-anchor="middle" font-size="13">1000</text>
+<text x="273.0" y="410" text-anchor="middle" font-size="13">Epocha</text>
+<polyline points="78.00,309.29 117.00,295.93 156.00,310.50 195.00,309.29 234.00,297.14 273.00,282.57 312.00,263.14 351.00,261.93 390.00,261.93 429.00,263.14 468.00,264.36" fill="none" stroke="#005da8" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="78.00,309.29 117.00,297.14 156.00,311.71 195.00,310.50 234.00,297.14 273.00,287.43 312.00,266.79 351.00,265.57 390.00,265.57 429.00,269.21 468.00,270.43" fill="none" stroke="#457bab" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="78.00,309.29 117.00,302.00 156.00,315.36 195.00,322.64 234.00,304.43 273.00,297.14 312.00,293.50 351.00,278.93 390.00,276.50 429.00,280.14 468.00,281.36" fill="none" stroke="#29745c" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="78.00,231.57 117.00,215.79 156.00,246.14 195.00,253.43 234.00,200.00 273.00,140.50 312.00,132.00 351.00,133.21 390.00,134.43 429.00,135.64 468.00,132.00" fill="none" stroke="#b44711" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="78.00,231.57 117.00,218.21 156.00,247.36 195.00,253.43 234.00,200.00 273.00,140.50 312.00,142.93 351.00,147.79 390.00,147.79 429.00,150.21 468.00,151.43" fill="none" stroke="#a3537f" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="78.00,231.57 117.00,214.57 156.00,249.79 195.00,259.50 234.00,213.36 273.00,189.07 312.00,163.57 351.00,168.43 390.00,170.86 429.00,178.14 468.00,181.79" fill="none" stroke="#972962" stroke-width="2" stroke-linejoin="round"/>
+<text x="538.0" y="100" text-anchor="start" font-size="15">Očekávaný počet měkkých iterací</text>
+<path d="M 538.0 370.0 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="374.0" text-anchor="end" font-size="13">1</text>
+<path d="M 538.0 333.57142857142856 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="337.57142857142856" text-anchor="end" font-size="13">2</text>
+<path d="M 538.0 297.1428571428571 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="301.1428571428571" text-anchor="end" font-size="13">3</text>
+<path d="M 538.0 260.7142857142857 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="264.7142857142857" text-anchor="end" font-size="13">4</text>
+<path d="M 538.0 224.28571428571428 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="228.28571428571428" text-anchor="end" font-size="13">5</text>
+<path d="M 538.0 187.85714285714286 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="191.85714285714286" text-anchor="end" font-size="13">6</text>
+<path d="M 538.0 151.42857142857142 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="155.42857142857142" text-anchor="end" font-size="13">7</text>
+<path d="M 538.0 115.0 H 928.0" stroke="#d7dce0"/>
+<text x="530.0" y="119.0" text-anchor="end" font-size="13">8</text>
+<path d="M 538.0 115 V 370" stroke="#ecedef"/>
+<text x="538.0" y="390" text-anchor="middle" font-size="13">0</text>
+<path d="M 635.5 115 V 370" stroke="#ecedef"/>
+<text x="635.5" y="390" text-anchor="middle" font-size="13">250</text>
+<path d="M 733.0 115 V 370" stroke="#ecedef"/>
+<text x="733.0" y="390" text-anchor="middle" font-size="13">500</text>
+<path d="M 830.5 115 V 370" stroke="#ecedef"/>
+<text x="830.5" y="390" text-anchor="middle" font-size="13">750</text>
+<path d="M 928.0 115 V 370" stroke="#ecedef"/>
+<text x="928.0" y="390" text-anchor="middle" font-size="13">1000</text>
+<text x="733.0" y="410" text-anchor="middle" font-size="13">Epocha</text>
+<polyline points="538.00,332.08 577.00,316.15 616.00,316.69 655.00,312.45 694.00,297.24 733.00,296.31 772.00,271.42 811.00,265.96 850.00,264.91 889.00,264.79 928.00,264.81" fill="none" stroke="#005da8" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="538.00,332.08 577.00,317.50 616.00,317.21 655.00,315.10 694.00,297.27 733.00,297.05 772.00,274.00 811.00,270.27 850.00,270.74 889.00,271.03 928.00,271.39" fill="none" stroke="#457bab" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="538.00,332.08 577.00,322.90 616.00,319.41 655.00,321.75 694.00,309.62 733.00,297.16 772.00,293.91 811.00,283.62 850.00,280.03 889.00,280.71 928.00,282.01" fill="none" stroke="#29745c" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="538.00,319.46 577.00,284.28 616.00,271.61 655.00,267.91 694.00,200.74 733.00,165.83 772.00,143.72 811.00,140.91 850.00,139.32 889.00,137.95 928.00,133.97" fill="none" stroke="#b44711" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="538.00,319.46 577.00,286.64 616.00,272.28 655.00,268.84 694.00,205.02 733.00,179.33 772.00,154.15 811.00,154.13 850.00,154.54 889.00,156.41 928.00,160.11" fill="none" stroke="#a3537f" stroke-width="2" stroke-linejoin="round"/>
+<polyline points="538.00,319.46 577.00,296.75 616.00,275.17 655.00,271.58 694.00,239.13 733.00,199.23 772.00,173.05 811.00,174.45 850.00,176.50 889.00,180.07 928.00,182.27" fill="none" stroke="#972962" stroke-width="2" stroke-linejoin="round"/>
+<path d="M 36 442 h22" stroke="#005da8" stroke-width="3"/>
+<text x="65" y="446" text-anchor="start" font-size="13">K=4, λ=0</text>
+<path d="M 350 442 h22" stroke="#457bab" stroke-width="3"/>
+<text x="379" y="446" text-anchor="start" font-size="13">K=4, λ=0,01</text>
+<path d="M 664 442 h22" stroke="#29745c" stroke-width="3"/>
+<text x="693" y="446" text-anchor="start" font-size="13">K=4, λ=0,05</text>
+<path d="M 36 465 h22" stroke="#b44711" stroke-width="3"/>
+<text x="65" y="469" text-anchor="start" font-size="13">K=8, λ=0</text>
+<path d="M 350 465 h22" stroke="#a3537f" stroke-width="3"/>
+<text x="379" y="469" text-anchor="start" font-size="13">K=8, λ=0,01</text>
+<path d="M 664 465 h22" stroke="#972962" stroke-width="3"/>
+<text x="693" y="469" text-anchor="start" font-size="13">K=8, λ=0,05</text>
+</g>
+</svg>
