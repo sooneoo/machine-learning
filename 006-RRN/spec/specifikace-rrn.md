@@ -3,9 +3,9 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `006-RRN` |
-| Revize | 2 |
+| Revize | 3 |
 | Datum | 2026-12-17 |
-| Stav | Implementace a měření ověřeny, závěr předložen k revizi |
+| Stav | Experiment uzavřen, závěr schválen |
 | Výchozí zdroj | `005-BNN` v revizi `ccc52d6` |
 | Cílová platforma | `linux_x86_64` |
 
@@ -485,15 +485,22 @@ představuje 3,33 procentního bodu přesnosti v jednom běhu.
 
 ## Závěr
 
-Stav závěru je navržený k revizi. Afinní RRN získala tvrdým
-routováním schopnost globálně nelineárního zobrazení a na Iris
-dosahovala až 96,67 % průměrné testovací přesnosti. Dynamická
-rekurence v tomto měření zvýšila pružnost výpočetní cesty
-a s penalizací snížila inferenční náklady proti stejně hluboké
-pevné RRN. Přínos v klasifikační přesnosti vůči pevné rekurenci
-ani ve společném poměru přesnosti a nákladů vůči malé FFN se
-neprokázal. Pro tuto úlohu dosáhla stejné konečné přesnosti malá
-FFN s 19 parametry a pevná RRN se dvěma kroky.
+RRN je funkční řešení klasifikace Iris. Tvrdý router umožnil
+globálně nelineární zobrazení a adaptivní model dosáhl až
+96,67 % průměrné testovací přesnosti. Penalizace zkrátila
+inferenční cestu vůči stejně hluboké pevné RRN. Shodné konečné
+testovací přesnosti dosáhla také pevná RRN se dvěma kroky a FFN
+s 19 parametry. Tato FFN měla v hlavním měření nižší latenci i
+menší paměť inference než adaptivní RRN se 28 parametry.
+
+[Navazující měření rozpočtu](specifikace-rrn-rozpocet.md#závěr)
+potvrdilo funkčnost i při sníženém počtu učených koeficientů.
+Model se 7 parametry dosáhl 96,67 % na testu s jediným
+příznakem a pevnou rekurentní maticí. Model se 16 parametry
+zachoval všechny čtyři příznaky a jeho router prokazatelně
+ovlivňoval i predikované třídy. Výsledky obou měření společně
+neprokázaly algoritmickou ani paměťovou výhodu RRN oproti
+konvenční dopředné síti za ověřených podmínek.
 
 ## Slovník pojmů
 

@@ -3,8 +3,8 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `006-RRN`, navazující dílčí měření |
-| Revize | 2 |
-| Stav | Implementace a měření ověřeny, závěr předložen k revizi |
+| Revize | 3 |
+| Stav | Dílčí měření uzavřeno, závěr schválen |
 | Výchozí revize | `e82fe89` |
 | Cílová platforma | `linux_x86_64` |
 
@@ -194,16 +194,21 @@ reprezentaci rozložení.
 
 ## Závěr
 
-Stav závěru je navržený k revizi. Nejmenší ověřené rozpočty pro
-90% hranici jsou 4 učené parametry při pevné rekurenci a 7 při
-adaptivní rekurenci, oba s jedním příznakem a pevnou rekurentní
-maticí. Se všemi čtyřmi příznaky a učenou rekurencí uspělo
-nejméně 12 parametrů v pevné a 16 v adaptivní síti. Model
-se 16 parametry je nejmenší z ověřených adaptivních modelů,
-který zároveň splnil hlavní kritérium a měnil klasifikaci
-změnou délky cesty. Jde o výsledky vybraných architektur na
-jednom rozdělení Iris. Jeden vzorek představuje 3,33
-procentního bodu v jednotlivém validačním nebo testovacím běhu.
+Nejmenší ověřené rozpočty pro 90% hranici jsou 4 učené parametry
+při pevné rekurenci a 7 při adaptivní rekurenci, oba s jedním
+příznakem a pevnou rekurentní maticí. Se všemi čtyřmi příznaky
+a učenou rekurencí uspěly nejmenší z ověřených modelů s 12
+parametry v pevné a 16 v adaptivní síti. U modelu s 16
+parametry ovlivňovala délka cesty i predikovanou třídu.
+
+Úspora učených koeficientů neprokázala algoritmickou ani
+paměťovou výhodu oproti [referenční dopředné síti](specifikace-rrn.md#závěr).
+Model se 7 parametry dosáhl stejné průměrné testovací přesnosti
+jako FFN s 19 parametry, 96,67 %. Jeho implementace použila
+200 B paměti inference včetně popisu rozložení. Referenční FFN
+použila 96 B. Výsledky platí pro testované architektury a jedno
+rozdělení Iris. Jeden vzorek představuje 3,33 procentního bodu
+v jednotlivém validačním nebo testovacím běhu.
 
 ## Slovník pojmů
 

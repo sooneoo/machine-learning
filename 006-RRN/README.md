@@ -1,7 +1,9 @@
 # 006-RRN · Recursive Routing Network
 
-Experiment porovná dynamicky řízenou rekurenci afinní sítě s pevnou
+Experiment porovnal dynamicky řízenou rekurenci afinní sítě s pevnou
 rekurencí a referenční dopřednou sítí z 005-BNN na klasifikaci Iris.
+Je uzavřen jako funkční řešení bez průkazné algoritmické nebo
+paměťové výhody oproti konvenční dopředné síti.
 
 [Česká specifikace, výsledky a grafy](spec/specifikace-rrn.md)
 
