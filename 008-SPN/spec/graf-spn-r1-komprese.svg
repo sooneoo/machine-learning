@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="490" viewBox="0 0 1100 490">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="DejaVu Sans,sans-serif">
+<text x="24" y="30" fill="#263945" font-size="22">SPN R1 · změna proti kompresní kotvě</text>
+<text x="24" y="54" fill="#263945" font-size="12">Pouze seedy s kotvou · split 51 · průměr před a po kompresi</text>
+<text x="25" y="82" fill="#263945" font-size="12">Modrá = kotva, zelená = konečný graf</text>
+<text x="68" y="123" fill="#263945" font-size="15">Parametry</text>
+<polyline points="68.00,375.00 343.00,375.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="26" y="379.0" fill="#263945" font-size="10">0</text>
+<polyline points="68.00,315.00 343.00,315.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="26" y="319.0" fill="#263945" font-size="10">4.61</text>
+<polyline points="68.00,255.00 343.00,255.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="26" y="259.0" fill="#263945" font-size="10">9.21</text>
+<polyline points="68.00,195.00 343.00,195.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="26" y="199.0" fill="#263945" font-size="10">13.8</text>
+<polyline points="68.00,135.00 343.00,135.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="26" y="139.0" fill="#263945" font-size="10">18.4</text>
+<rect x="68" y="156.8181818181818" width="20" height="218.1818181818182" fill="#195f92"/>
+<text x="68" y="152.8181818181818" fill="#263945" font-size="10">17</text>
+<rect x="90" y="205.66485753052916" width="20" height="169.33514246947084" fill="#258155"/>
+<text x="90" y="201.66485753052916" fill="#263945" font-size="10">13</text>
+<text x="68" y="392" fill="#263945" font-size="10">fixed</text>
+<text x="68" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="138" y="156.8181818181818" width="20" height="218.1818181818182" fill="#195f92"/>
+<text x="138" y="152.8181818181818" fill="#263945" font-size="10">17</text>
+<rect x="160" y="244.74219810040705" width="20" height="130.25780189959295" fill="#258155"/>
+<text x="160" y="240.74219810040705" fill="#263945" font-size="10">10</text>
+<text x="138" y="392" fill="#263945" font-size="10">bez stab.</text>
+<text x="138" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="208" y="221.9470827679783" width="20" height="153.0529172320217" fill="#195f92"/>
+<text x="208" y="217.9470827679783" fill="#263945" font-size="10">12</text>
+<rect x="230" y="283.81953867028494" width="20" height="91.18046132971506" fill="#258155"/>
+<text x="230" y="279.81953867028494" fill="#263945" font-size="10">7</text>
+<text x="208" y="392" fill="#263945" font-size="10">adapt.</text>
+<text x="208" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="278" y="199.15196743554952" width="20" height="175.84803256445048" fill="#195f92"/>
+<text x="278" y="195.15196743554952" fill="#263945" font-size="10">14</text>
+<rect x="300" y="254.51153324287654" width="20" height="120.48846675712346" fill="#258155"/>
+<text x="300" y="250.51153324287654" fill="#263945" font-size="10">9</text>
+<text x="278" y="392" fill="#263945" font-size="10">pozvolna</text>
+<text x="278" y="407" fill="#263945" font-size="10">n=4</text>
+<text x="418" y="123" fill="#263945" font-size="15">FMA uzly</text>
+<polyline points="418.00,375.00 693.00,375.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="376" y="379.0" fill="#263945" font-size="10">0</text>
+<polyline points="418.00,315.00 693.00,315.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="376" y="319.0" fill="#263945" font-size="10">6.05</text>
+<polyline points="418.00,255.00 693.00,255.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="376" y="259.0" fill="#263945" font-size="10">12.1</text>
+<polyline points="418.00,195.00 693.00,195.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="376" y="199.0" fill="#263945" font-size="10">18.2</text>
+<polyline points="418.00,135.00 693.00,135.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="376" y="139.0" fill="#263945" font-size="10">24.2</text>
+<rect x="418" y="156.81818181818184" width="20" height="218.18181818181816" fill="#195f92"/>
+<text x="418" y="152.81818181818184" fill="#263945" font-size="10">22</text>
+<rect x="440" y="184.0909090909091" width="20" height="190.9090909090909" fill="#258155"/>
+<text x="440" y="180.0909090909091" fill="#263945" font-size="10">19</text>
+<text x="418" y="392" fill="#263945" font-size="10">fixed</text>
+<text x="418" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="488" y="156.81818181818184" width="20" height="218.18181818181816" fill="#195f92"/>
+<text x="488" y="152.81818181818184" fill="#263945" font-size="10">22</text>
+<rect x="510" y="203.92561983471077" width="20" height="171.07438016528923" fill="#258155"/>
+<text x="510" y="199.92561983471077" fill="#263945" font-size="10">17</text>
+<text x="488" y="392" fill="#263945" font-size="10">bez stab.</text>
+<text x="488" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="558" y="226.23966942148763" width="20" height="148.76033057851237" fill="#195f92"/>
+<text x="558" y="222.23966942148763" fill="#263945" font-size="10">15</text>
+<rect x="580" y="251.03305785123968" width="20" height="123.96694214876032" fill="#258155"/>
+<text x="580" y="247.03305785123968" fill="#263945" font-size="10">12</text>
+<text x="558" y="392" fill="#263945" font-size="10">adapt.</text>
+<text x="558" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="628" y="201.44628099173556" width="20" height="173.55371900826444" fill="#195f92"/>
+<text x="628" y="197.44628099173556" fill="#263945" font-size="10">18</text>
+<rect x="650" y="218.801652892562" width="20" height="156.198347107438" fill="#258155"/>
+<text x="650" y="214.801652892562" fill="#263945" font-size="10">16</text>
+<text x="628" y="392" fill="#263945" font-size="10">pozvolna</text>
+<text x="628" y="407" fill="#263945" font-size="10">n=4</text>
+<text x="768" y="123" fill="#263945" font-size="15">Logická paměť (B)</text>
+<polyline points="768.00,375.00 1043.00,375.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="726" y="379.0" fill="#263945" font-size="10">0</text>
+<polyline points="768.00,315.00 1043.00,315.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="726" y="319.0" fill="#263945" font-size="10">86.6</text>
+<polyline points="768.00,255.00 1043.00,255.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="726" y="259.0" fill="#263945" font-size="10">173</text>
+<polyline points="768.00,195.00 1043.00,195.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="726" y="199.0" fill="#263945" font-size="10">260</text>
+<polyline points="768.00,135.00 1043.00,135.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="726" y="139.0" fill="#263945" font-size="10">346</text>
+<rect x="768" y="156.8181818181818" width="20" height="218.1818181818182" fill="#195f92"/>
+<text x="768" y="152.8181818181818" fill="#263945" font-size="10">315</text>
+<rect x="790" y="179.5021645021645" width="20" height="195.4978354978355" fill="#258155"/>
+<text x="790" y="175.5021645021645" fill="#263945" font-size="10">282</text>
+<text x="768" y="392" fill="#263945" font-size="10">fixed</text>
+<text x="768" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="838" y="156.8181818181818" width="20" height="218.1818181818182" fill="#195f92"/>
+<text x="838" y="152.8181818181818" fill="#263945" font-size="10">315</text>
+<rect x="860" y="196.8181818181818" width="20" height="178.1818181818182" fill="#258155"/>
+<text x="860" y="192.8181818181818" fill="#263945" font-size="10">257</text>
+<text x="838" y="392" fill="#263945" font-size="10">bez stab.</text>
+<text x="838" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="908" y="199.76190476190476" width="20" height="175.23809523809524" fill="#195f92"/>
+<text x="908" y="195.76190476190476" fill="#263945" font-size="10">253</text>
+<rect x="930" y="223.65800865800867" width="20" height="151.34199134199133" fill="#258155"/>
+<text x="930" y="219.65800865800867" fill="#263945" font-size="10">218</text>
+<text x="908" y="392" fill="#263945" font-size="10">adapt.</text>
+<text x="908" y="407" fill="#263945" font-size="10">n=4</text>
+<rect x="978" y="186.25541125541125" width="20" height="188.74458874458875" fill="#195f92"/>
+<text x="978" y="182.25541125541125" fill="#263945" font-size="10">272</text>
+<rect x="1000" y="204.7835497835498" width="20" height="170.2164502164502" fill="#258155"/>
+<text x="1000" y="200.7835497835498" fill="#263945" font-size="10">246</text>
+<text x="978" y="392" fill="#263945" font-size="10">pozvolna</text>
+<text x="978" y="407" fill="#263945" font-size="10">n=4</text>
+</g>
+</svg>

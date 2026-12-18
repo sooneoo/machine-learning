@@ -8,10 +8,11 @@ FF_GRID := 1_0 2_0 3_0 4_0 1_1 2_1 3_1 4_1 1_2 2_2 3_2 4_2 \
 	1_4 2_4 3_4 4_4 6_4 8_4 12_4 16_4
 FF_OBJ := $(addprefix $(CACHE)/ff_,$(addsuffix .o,$(FF_GRID)))
 FMA_OBJ := $(addprefix $(CACHE)/,fma_network.o fma_optimizer.o candidates.o)
-SPN_OBJ := $(addprefix $(CACHE)/,spn_network.o spn_optimizer.o spn_structure.o spn_benchmark.o)
+SPN_OBJ := $(addprefix $(CACHE)/,spn_network.o spn_optimizer.o spn_structure.o spn_benchmark.o \
+	spn_r1.o spn_r1_policy.o)
 OBJ := $(SPN_OBJ) $(FMA_OBJ) $(FF_OBJ) $(addprefix $(CACHE)/,main.o benchmark.o \
 	fma_benchmark.o ff_control.o dataset.o hal_linux_x86_64.o)
-TEST_OBJ := $(filter-out $(CACHE)/spn_benchmark.o,$(SPN_OBJ)) $(FMA_OBJ) $(CACHE)/hal_linux_x86_64.o $(addprefix $(CACHE)/,test_main.o dataset.o unit.o)
+TEST_OBJ := $(filter-out $(CACHE)/spn_benchmark.o $(CACHE)/spn_r1.o,$(SPN_OBJ)) $(FMA_OBJ) $(CACHE)/hal_linux_x86_64.o $(addprefix $(CACHE)/,test_main.o dataset.o unit.o)
 TEST_OUTPUT := $(RELEASE)/spn_test
 
 build: $(RELEASE)/$(TARGET) $(CACHE)/manifest.json

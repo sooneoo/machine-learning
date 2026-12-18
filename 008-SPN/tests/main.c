@@ -5,6 +5,7 @@
 
 #include "fma/fma_optimizer.h"
 #include "spn/spn_structure.h"
+#include "spn/spn_r1.h"
 #include "nn/detail/adam.h"
 #include "nn/detail/dense.h"
 #include "unit/unit.h"
@@ -317,6 +318,94 @@ static bool operations(char *error, size_t error_size) {
 }
 
 
+static bool r1_phases(char *error, size_t error_size) {
+    R1_State fixed = {.mode=R1_PHASED};
+    for (size_t cp = 1; cp < 15; cp++) {
+        TEST_ASSERT(r1_advance(&fixed, cp, true) == R1_GROW,
+                "Fixed growth cannot stop early");
+    }
+    TEST_ASSERT(r1_advance(&fixed, 15, true) == R1_STABILIZE,
+            "Fixed stabilization");
+    for (size_t cp = 16; cp < 19; cp++) {
+        TEST_ASSERT(r1_advance(&fixed, cp, true) == R1_STABILIZE,
+                "Four stable intervals");
+    }
+    TEST_ASSERT(r1_advance(&fixed, 19, true) == R1_COMPRESS,
+            "Fixed compression");
+    R1_State late = {.mode=R1_PHASED};
+    TEST_ASSERT(r1_advance(&late, 15, false) == R1_GROW
+            && r1_advance(&late, 21, true) == R1_FIXED,
+            "Late growth cannot enable compression");
+    R1_State adapt = {.mode=R1_ADAPTIVE};
+    TEST_ASSERT(r1_advance(&adapt, 1, true) == R1_GROW
+            && r1_advance(&adapt, 2, false) == R1_GROW
+            && r1_advance(&adapt, 3, true) == R1_GROW
+            && r1_advance(&adapt, 4, true) == R1_STABILIZE
+            && r1_advance(&adapt, 8, false) == R1_FIXED,
+            "Consecutive gate and failed stabilization");
+    for (int i = 0; i < SPN_MUTATIONS; i++) {
+        TEST_ASSERT(!r1_operation(R1_STABILIZE, (Spn_Mutation)i)
+                && !r1_operation(R1_FIXED, (Spn_Mutation)i),
+                "Fixed topology");
+    }
+    TEST_ASSERT(r1_operation(R1_GROW, SPN_ADD_NODE)
+            && !r1_operation(R1_GROW, SPN_REMOVE_PARAMETER)
+            && r1_operation(R1_COMPRESS, SPN_SHARE_PARAMETER)
+            && !r1_operation(R1_COMPRESS, SPN_SPLIT_PARAMETER),
+            "Phase whitelist");
+    return true;
+}
+
+
+static bool r1_compression(char *error, size_t error_size) {
+    R1_Quality anchor = {10, 9, 200, 15, 29, .20};
+    R1_Quality q = {8, 8, 190, 15, 28, .21};
+    TEST_ASSERT(r1_reduction(q, anchor, anchor, .02, true),
+            "Permitted reduction");
+    q.correct = 27;
+    TEST_ASSERT(!r1_reduction(q, anchor, anchor, .02, true),
+            "Anchor accuracy");
+    q.correct = 28;
+    q.mask = 7;
+    TEST_ASSERT(!r1_reduction(q, anchor, anchor, .02, true)
+            && r1_reduction(q, anchor, anchor, .02, false), "Feature mask");
+    q.mask = 15;
+    q.loss = .221;
+    TEST_ASSERT(!r1_reduction(q, anchor, anchor, .02, true), "Anchor loss");
+    q.loss = .20;
+    q.nodes = 10;
+    TEST_ASSERT(!r1_reduction(q, anchor, anchor, .02, true),
+            "No cost exchange");
+    TEST_ASSERT(!r1_reduction(anchor, anchor, anchor, .02, true),
+            "Equal cost");
+    q.nodes = 8;
+    q.loss = NAN;
+    TEST_ASSERT(!r1_reduction(q, anchor, anchor, .02, true), "Nonfinite");
+    TEST_ASSERT(r1_budget(179100,11940,10)
+            && !r1_budget(179101,11940,10)
+            && !r1_budget(179100,11941,10), "Global budget");
+    return true;
+}
+
+
+static bool r1_failure(char *error, size_t error_size) {
+    Spn_Optimizer original;
+    Dataset data;
+    TEST_ASSERT(spn_init(&original,false,42)
+            && dataset_load(&data,IRIS_DEFAULT_PATH,51,123), "Fixture");
+    Spn_Optimizer saved = original;
+    Spn_Optimizer candidate = original;
+    candidate.network.p[0] = NAN;
+    Spn_Cost cost = {0};
+    TEST_ASSERT(!spn_epoch(&candidate,&data,&cost,1)
+            && cost.failure != NULL && cost.samples == 1 && cost.updates == 0,
+            "Nonfinite candidate is charged and rejected");
+    TEST_ASSERT(memcmp(&saved,&original,sizeof(saved)) == 0,
+            "Rejected branch leaves original optimizer unchanged");
+    return true;
+}
+
+
 int main(void) {
     const TestCase cases[] = {
         {"DAG forward, direct inputs and operand counts", forward},
@@ -325,7 +414,10 @@ int main(void) {
         {"Direct inference and all compact gradients vs FP64", grid},
         {"Seeded dataset and training reproducibility", reproduce},
         {"SPN identity, rollback, persistence and work", structure},
-        {"SPN all local mutation families", operations}
+        {"SPN all local mutation families", operations},
+        {"R1 deterministic phases and operations", r1_phases},
+        {"R1 compression gates and global budget", r1_compression},
+        {"R1 numerical failure and private snapshot", r1_failure}
     };
     const TestSuite suite = {"FMA", cases, sizeof(cases) / sizeof(cases[0])};
     size_t passed = 0;

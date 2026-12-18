@@ -6,6 +6,7 @@
 #include "benchmark/ff_grid.h"
 #include "benchmark/models.h"
 #include "spn/spn_benchmark.h"
+#include "spn/spn_r1.h"
 
 typedef bool (*Reference_Run)(const Condition *, uint64_t, Dataset *);
 
@@ -98,6 +99,42 @@ static bool number(const char *text, uint64_t limit, uint64_t *value) {
 
 
 int main(int argc, char **argv) {
+    if (argc == 11 && strcmp(argv[1], "--r1") == 0) {
+        uint64_t seed, split, limit, full, gradual;
+        if (!number(argv[3], 46, &seed) || seed < 42
+                || !number(argv[4], 53, &split) || split < 51
+                || !number(argv[7], 32, &limit) || limit < 2
+                || !number(argv[9], 1, &full)
+                || !number(argv[10], 1, &gradual)) {
+            return EXIT_FAILURE;
+        }
+        R1_Mode mode;
+        if (strcmp(argv[2], "fixed") == 0) {
+            mode = R1_PHASED;
+        } else if (strcmp(argv[2], "adaptive") == 0) {
+            mode = R1_ADAPTIVE;
+        } else if (strcmp(argv[2], "growth") == 0) {
+            mode = R1_GROWTH_ONLY;
+        } else if (strcmp(argv[2], "no-stabilize") == 0) {
+            mode = R1_NO_STABILIZE;
+        } else {
+            return EXIT_FAILURE;
+        }
+        char *end;
+        double tolerance = strtod(argv[8], &end);
+        if (end == argv[8] || *end != 0
+                || !(tolerance >= 0 && tolerance <= 1)) {
+            return EXIT_FAILURE;
+        }
+        Dataset data;
+        if (!dataset_load(&data, argv[5], split, BENCH_SHUFFLE_SEED)) {
+            return EXIT_FAILURE;
+        }
+        R1_Config config = {.mode = mode, .seed = seed, .limit = limit,
+            .tolerance = tolerance, .directory = argv[6],
+            .require_full = full != 0, .gradual = gradual != 0};
+        return spn_r1_search(&config, &data) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
     if (argc == 11 && strcmp(argv[1], "--spn") == 0) {
         uint64_t seed, split, limit, fine;
         if (!number(argv[3], 46, &seed) || seed < 42
