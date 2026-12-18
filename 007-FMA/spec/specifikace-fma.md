@@ -3,9 +3,9 @@
 | Údaj | Hodnota |
 |---|---|
 | Projekt | `007-FMA` |
-| Revize | 2 |
-| Datum | 2026-12-17 |
-| Stav | Implementace a měření ověřeny, závěr předložen k revizi |
+| Revize | 3 |
+| Datum | 2026-12-18 |
+| Stav | Experiment uzavřen, závěr schválen |
 | Referenční revize | `e121fbd`, uzavřený 006-RRN |
 | Platforma | `linux_x86_64` |
 
@@ -284,9 +284,16 @@ rozdělení uvnitř datasetu.
 
 ## Závěr
 
-Stav závěru je navržený k revizi. Graf FMA s 11 učenými
-parametry zachoval čtyři příznaky a v měření dosáhl
-srovnatelné přesnosti s původní FFN. Přímý statický výpočet
+Přístup založený na afinní reprezentaci neuronu pomocí
+elementární operace $FMA(a,b,c)=ab+c$ a grafové reprezentaci
+neuronové sítě je ověřený a funkční. Skládání uzlů umožňuje
+vytvářet afinní i nelineární zobrazení a analytická zpětná
+propagace umožňuje učit sdílené parametry celého grafu.
+Ověřena byla shoda interpretu a přímého statického výpočtu.
+
+Graf FMA s 11 učenými parametry zachoval všechny čtyři
+příznaky a dosáhl stejné průměrné testovací přesnosti
+96,67 % jako původní FFN s 19 parametry. Přímý statický výpočet
 přinesl nižší latenci a menší evidovanou paměť inference.
 Trénoval se déle a na primárním testu měl vyšší křížovou
 entropii. Ablace nepotvrdila samostatný přínos nelinearity

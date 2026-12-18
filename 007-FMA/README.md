@@ -2,6 +2,8 @@
 
 Klasifikace Iris a porovnání parametrických rozpočtů statických
 grafů FMA, afinních kontrol a původní FFN z 006-RRN.
+Experiment je uzavřen, afinní reprezentace neuronu pomocí FMA
+a grafová reprezentace sítě byly ověřeny jako funkční.
 
 [Česká specifikace](spec/specifikace-fma.md)
 
