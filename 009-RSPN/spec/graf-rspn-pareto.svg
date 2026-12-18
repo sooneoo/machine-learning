@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="450" viewBox="0 0 840 450">
+<rect width="840" height="450" fill="white"/>
+<text x="60" y="30" font-size="21">Pareto – Iris, split 51: přesnost a skutečné FMA</text>
+<path d="M65 50 V390 H805" stroke="#333" fill="none"/>
+<text x="8" y="394" font-size="12">0.0</text><path d="M65 390 H805" stroke="#ddd"/>
+<text x="57.0" y="410" font-size="12">0</text>
+<text x="8" y="326" font-size="12">0.2</text><path d="M65 322 H805" stroke="#ddd"/>
+<text x="205.0" y="410" font-size="12">43</text>
+<text x="8" y="258" font-size="12">0.4</text><path d="M65 254 H805" stroke="#ddd"/>
+<text x="353.0" y="410" font-size="12">86</text>
+<text x="8" y="190" font-size="12">0.6</text><path d="M65 186 H805" stroke="#ddd"/>
+<text x="501.0" y="410" font-size="12">130</text>
+<text x="8" y="122" font-size="12">0.8</text><path d="M65 118 H805" stroke="#ddd"/>
+<text x="649.0" y="410" font-size="12">173</text>
+<text x="8" y="54" font-size="12">1.0</text><path d="M65 50 H805" stroke="#ddd"/>
+<text x="797.0" y="410" font-size="12">216</text>
+<circle cx="112.96296296296296" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="50.0" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="178.05555555555554" cy="95.33333322000004" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="112.96296296296296" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="50.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="178.05555555555554" cy="95.33333322000004" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="133.51851851851853" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="181.48148148148147" cy="95.33333322000004" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="157.5" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="130.0925925925926" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="195.1851851851852" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="284.25925925925924" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="126.66666666666666" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="140.37037037037038" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="126.66666666666666" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="311.66666666666663" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="476.1111111111111" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="366.48148148148147" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="325.3703703703704" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="229.44444444444446" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="476.1111111111111" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="805.0" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="777.5925925925926" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="503.51851851851853" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="339.0740740740741" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="88.98148148148148" cy="72.66666678000001" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="88.98148148148148" cy="72.66666678000001" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="102.68518518518519" cy="118.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="95.83333333333333" cy="106.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="99.25925925925927" cy="84.0" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="160.92592592592592" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="174.62962962962962" cy="118.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="174.62962962962962" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="174.62962962962962" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="160.92592592592592" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="92.4074074074074" cy="61.333333219999986" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="88.98148148148148" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="85.55555555555556" cy="61.333333219999986" r="5" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="118.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="106.11111111111111" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="174.62962962962962" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="202.03703703703704" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="229.44444444444446" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="215.74074074074073" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="202.03703703703704" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="99.25925925925927" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="95.83333333333333" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="119.81481481481481" cy="106.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="243.14814814814815" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="243.14814814814815" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="284.25925925925924" cy="95.33333322000004" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="188.33333333333331" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="92.4074074074074" cy="72.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="102.68518518518519" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="102.68518518518519" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="123.24074074074073" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="136.94444444444446" cy="95.33333322000004" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="112.96296296296296" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="311.66666666666663" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="339.0740740740741" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="366.48148148148147" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="297.96296296296293" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="188.33333333333331" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="112.96296296296296" cy="61.333333219999986" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="50.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="109.53703703703704" cy="72.66666678000001" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="178.05555555555554" cy="95.33333322000004" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="116.38888888888889" cy="84.0" r="2" fill="#0284c7" opacity="0.75"/>
+<circle cx="311.66666666666663" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="476.1111111111111" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="366.48148148148147" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="325.3703703703704" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="229.44444444444446" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="256.85185185185185" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="284.25925925925924" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="311.66666666666663" cy="106.66666678000001" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="284.25925925925924" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<circle cx="284.25925925925924" cy="84.0" r="2" fill="#dc2626" opacity="0.75"/>
+<text x="350" y="430">FMA na vzorek (červená RSPN, modrá DAG)</text></svg>
