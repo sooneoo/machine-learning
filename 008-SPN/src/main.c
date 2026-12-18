@@ -99,6 +99,55 @@ static bool number(const char *text, uint64_t limit, uint64_t *value) {
 
 
 int main(int argc, char **argv) {
+#ifdef SPN_R2
+    if (argc == 8 && strcmp(argv[1], "--r2") == 0) {
+        uint64_t seed, split, limit;
+        if (!number(argv[3], 46, &seed) || seed < 42
+                || !number(argv[4], 53, &split) || split < 51
+                || !number(argv[7], 32, &limit) || limit < 2) {
+            return EXIT_FAILURE;
+        }
+        Dataset data;
+        if (!dataset_load(&data,argv[5],split,BENCH_SHUFFLE_SEED)) {
+            return EXIT_FAILURE;
+        }
+        bool cleanup = strcmp(argv[2],"A")==0 || strcmp(argv[2],"AS")==0
+                || strcmp(argv[2],"reduced")==0;
+        bool functional = strcmp(argv[2],"S")==0 || strcmp(argv[2],"AS")==0;
+        if (!cleanup && !functional && strcmp(argv[2],"instrumented")!=0) {
+            return EXIT_FAILURE;
+        }
+        R2_Context context = {.simplify=cleanup,.functional=functional};
+        R1_Config config = {.mode=R1_NO_STABILIZE,.seed=seed,
+            .limit=limit,.tolerance=.02,.directory=argv[6],
+            .require_full=strcmp(argv[2],"reduced")!=0,.r2=&context};
+        return spn_r1_search(&config,&data) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+    if (argc == 6 && strcmp(argv[1], "--r2-inspect") == 0) {
+        uint64_t split;
+        Dataset data;
+        if (!number(argv[3],53,&split) || split < 51
+                || !dataset_load(&data,argv[4],split,BENCH_SHUFFLE_SEED)) {
+            return EXIT_FAILURE;
+        }
+        return r2_inspect_file(argv[2],argv[5],&data)
+                ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+    if (argc == 8 && strcmp(argv[1], "--r2-locked") == 0) {
+        uint64_t seed, split;
+        Dataset data;
+        if (!number(argv[4],46,&seed) || seed < 42
+                || !number(argv[5],53,&split) || split < 51
+                || !dataset_load(&data,argv[6],split,BENCH_SHUFFLE_SEED)) {
+            return EXIT_FAILURE;
+        }
+        R2_Context context = {0};
+        R1_Config config = {.mode=R1_NO_STABILIZE,.seed=seed,.limit=32,
+            .tolerance=.02,.directory=argv[7],.require_full=false,
+            .r2=&context,.locked_original=argv[2],.locked_target=argv[3]};
+        return spn_r1_search(&config,&data) ? EXIT_SUCCESS : EXIT_FAILURE;
+    }
+#endif
     if (argc == 11 && strcmp(argv[1], "--r1") == 0) {
         uint64_t seed, split, limit, full, gradual;
         if (!number(argv[3], 46, &seed) || seed < 42

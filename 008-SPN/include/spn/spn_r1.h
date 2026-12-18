@@ -3,6 +3,9 @@
 #define SPN_R1_H
 
 #include "spn/spn_structure.h"
+#ifdef SPN_R2
+#include "spn/spn_r2.h"
+#endif
 
 enum { R1_INTERVAL = 40, R1_CHECKPOINTS = 25, R1_FINE = 10,
     R1_MAX_SAMPLES = 180000, R1_MAX_UPDATES = 12000 };
@@ -34,6 +37,10 @@ typedef struct {
     double tolerance;
     bool require_full, gradual;
     const char *directory;
+#ifdef SPN_R2
+    R2_Context *r2;
+    const char *locked_original, *locked_target;
+#endif
 } R1_Config;
 
 /** @brief Advance the schedule after a completed checkpoint. */

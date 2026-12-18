@@ -1,5 +1,6 @@
 /** @file main.c @brief Deterministic FMA graph and dataset verification. */
 #include <math.h>
+#include <float.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -406,6 +407,144 @@ static bool r1_failure(char *error, size_t error_size) {
 }
 
 
+#ifdef SPN_R2
+#include "spn/spn_simplify.h"
+
+
+static void synthetic_data(Dataset *data) {
+    *data = (Dataset){0};
+    for (size_t i = 0; i < IRIS_COUNT; i++) {
+        for (size_t j = 0; j < NN_INPUT_COUNT; j++) {
+            data->records[i].X[j] = (float)((int)((i+j)%7)-3)/2;
+        }
+        data->records[i].Y[i%NN_CLASSES] = 1;
+    }
+}
+
+
+static bool r2_rewrites(char *error, size_t error_size) {
+    Dataset data;
+    synthetic_data(&data);
+    Spn_Optimizer s;
+    TEST_ASSERT(spn_init(&s,false,42),"Initial graph");
+    Spn_Network *n = &s.network;
+    Spn_Id p = n->ids[0], q = n->ids[1];
+    // Independent zero parameters retain their identities and Adam states.
+    s.adam[0] = (Spn_Adam){.first=.2f,.second=.3f,.beta1=.7f,.beta2=.8f};
+    Spn_Adam first = s.adam[0];
+    Spn_Id common = spn_node(n,p,2,q);
+    Spn_Id duplicated = spn_node(n,p,2,q);
+    Spn_Id dead_path = spn_node(n,SPN_ZERO,0,common);
+    Spn_Id identity = spn_node(n,SPN_ONE,dead_path,SPN_ZERO);
+    Spn_Id folded = spn_node(n,SPN_ONE,SPN_ONE,SPN_ONE);
+    n->outputs[0] = spn_node(n,folded,identity,p);
+    n->outputs[1] = duplicated;
+    TEST_ASSERT(spn_prepare(n,32),"Synthetic prepared graph");
+    Spn_Optimizer raw_saved=s;
+    TEST_ASSERT(!spn_simplify(&s,&data,1).accepted
+            && !memcmp(&s,&raw_saved,sizeof(s)),"Raw limit before rewrite");
+    const Spn_Sensitivity raw = spn_sensitivity(n,data.records,90,true);
+    TEST_ASSERT(n->plan.features==5 && raw.mask==0,"Zero gate mask");
+    Spn_Simplify_Report report = spn_simplify(&s,&data,32);
+    TEST_ASSERT(report.accepted && report.count==4
+            && n->nodes_count==2 && n->param_count==2,
+            "Zero, identity, constant fold and duplicate");
+    TEST_ASSERT(n->plan.features==4 && n->ids[0]==p && n->ids[1]==q
+            && !memcmp(&first,&s.adam[0],sizeof(first)),
+            "Dead path removed and independent Adam states preserved");
+    float constant;
+    TEST_ASSERT(spn_constant_value(n,n->nodes[n->nodes_count-1].a,&constant)
+            && constant==2,"Constant beyond the original pool");
+    Spn_Optimizer saved = s;
+    TEST_ASSERT(spn_simplify(&s,&data,32).count==0
+            && !memcmp(&saved,&s,sizeof(s)),"Fixed point");
+    Fma_Graph g = spn_graph(n);
+    Fma_Plan plan = spn_plan(n);
+    float values[SPN_NODES], logits[NN_CLASSES], gradient[SPN_PARAMS]={0};
+    float x[NN_INPUT_COUNT]={1,2,3,4}, delta[NN_CLASSES]={1,0,0};
+    fma_trace(&g,&plan,x,n->p,values,logits);
+    fma_backward(&g,&plan,x,n->p,values,delta,gradient,NULL);
+    double reference = 2.0*x[2]+1.0;
+    TEST_ASSERT(fabs((double)gradient[0]-reference)<1e-6
+            && fabs((double)gradient[1]-2.0)<1e-6,
+            "Shared and zero-valued parameter gradients match FP64");
+    TEST_ASSERT(spn_save(&s,".cache/r2-unit.graph"),"SPN2 save");
+    Spn_Optimizer replay;
+    TEST_ASSERT(spn_load(&replay,".cache/r2-unit.graph"),"SPN2 load");
+    float replay_logits[NN_CLASSES];
+    spn_logits(&replay.network,x,replay_logits);
+    TEST_ASSERT(!memcmp(logits,replay_logits,sizeof(logits))
+            && !memcmp(s.adam,replay.adam,2*sizeof(Spn_Adam)),
+            "Recreated state and constants");
+    Dataset iris;
+    TEST_ASSERT(dataset_load(&iris,IRIS_DEFAULT_PATH,51,123),"Iris");
+    Spn_Cost work={0};
+    TEST_ASSERT(spn_epoch(&s,&iris,&work,1) && work.updates==6
+            && s.network.p[0]!=0,"Train through simplified shared graph");
+    return true;
+}
+
+
+static bool r2_sensitivity_cases(char *error, size_t error_size) {
+    Dataset data;
+    synthetic_data(&data);
+    // Shared logit shift is ineffective even when all outputs use x0.
+    Fma_Node node = {0,FMA_C+1,FMA_C};
+    const float constants[] = {0,1};
+    Fma_Graph g = {.nodes=&node,.constants=constants,
+        .outputs={FMA_N,FMA_N,FMA_N},.node_count=1,.const_count=2};
+    uint8_t order[FMA_NODES],slot[FMA_NODES];
+    Fma_Plan plan = {.order=order,.slot=slot};
+    float parameters[FMA_PARAMETERS]={0};
+    TEST_ASSERT(fma_prepare(&g,&plan),"Generic shared shift");
+    TEST_ASSERT(spn_sensitivity_graph(&g,&plan,parameters,data.records,90,
+            true).mask==0,"Common shift vanishes in contrasts");
+    Spn_Optimizer s;
+    TEST_ASSERT(spn_init(&s,false,42),"Graph");
+    Spn_Network *n = &s.network;
+    Spn_Id square = spn_node(n,0,0,SPN_ZERO);
+    n->outputs[0] = spn_node(n,SPN_MINUS_ONE,square,square);
+    TEST_ASSERT(spn_compact(&s,32),"Cancellation");
+    TEST_ASSERT(n->plan.features==1
+            && spn_sensitivity(n,data.records,90,true).mask==0,
+            "Cancellation with repeated operand");
+    n->outputs[0] = square;
+    TEST_ASSERT(spn_compact(&s,32),"Nonlinear square");
+    Spn_Optimizer saved=s;
+    Dataset original=data;
+    Spn_Sensitivity m=spn_sensitivity(n,data.records,90,true);
+    TEST_ASSERT(m.mask==1 && fabs(m.maximum[0]-3)<1e-6
+            && fabs(m.maximum[0]-m.perturbation[0])<1e-4,
+            "Analytical and central gradient of square");
+    Dataset_Record zero={0};
+    TEST_ASSERT(spn_sensitivity(n,&zero,1,true).mask==0,
+            "Derivative zero at a point of nonlinear dependence");
+    TEST_ASSERT(!memcmp(&saved,&s,sizeof(s))
+            && !memcmp(&original,&data,sizeof(data)),
+            "Diagnostic leaves optimizer and data unmodified");
+    return true;
+}
+
+
+static bool r2_rollback(char *error, size_t error_size) {
+    Dataset data;
+    synthetic_data(&data);
+    Spn_Optimizer s;
+    TEST_ASSERT(spn_init(&s,false,42),"Graph");
+    Spn_Network *n=&s.network;
+    n->p[0]=FLT_MAX;
+    Spn_Id bad=spn_node(n,n->ids[0],0,SPN_ZERO);
+    n->outputs[0]=spn_node(n,SPN_ZERO,bad,SPN_ZERO);
+    TEST_ASSERT(spn_prepare(n,32),"Finite parameters, possibly nonfinite path");
+    Spn_Optimizer saved=s;
+    Spn_Simplify_Report report=spn_simplify(&s,&data,32);
+    TEST_ASSERT(!report.accepted && !memcmp(&s,&saved,sizeof(s)),
+            "Nonfinite rewrite rolls back all state");
+    return true;
+}
+#endif
+
+
 int main(void) {
     const TestCase cases[] = {
         {"DAG forward, direct inputs and operand counts", forward},
@@ -418,6 +557,11 @@ int main(void) {
         {"R1 deterministic phases and operations", r1_phases},
         {"R1 compression gates and global budget", r1_compression},
         {"R1 numerical failure and private snapshot", r1_failure}
+#ifdef SPN_R2
+        ,{"R2 exact rewrites, states and SPN2 persistence", r2_rewrites}
+        ,{"R2 contrast sensitivity and cancellation", r2_sensitivity_cases}
+        ,{"R2 unsafe equivalence rollback", r2_rollback}
+#endif
     };
     const TestSuite suite = {"FMA", cases, sizeof(cases) / sizeof(cases[0])};
     size_t passed = 0;

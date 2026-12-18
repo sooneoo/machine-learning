@@ -35,3 +35,22 @@ python3 -B scripts/archive-r1.py .cache/linux_x86_64/r1/results-r1
 
 Archiv R1 vznikne v `008-SPN-R1-vysledky.zip`. Původní archiv
 a výsledky baseline zůstávají dostupné.
+
+[Specifikace revize R2](spec/specifikace-spn-r2.md).
+
+## Revize R2
+
+R2 používá samostatnou sestavovací cache. Čistá sestava slouží
+k reprodukci R1 bez diagnostické režie R2.
+
+```sh
+make PLATFORM=linux_x86_64 CACHE=.cache/linux_x86_64/r2-clean build test
+make PLATFORM=linux_x86_64 R2=1 CACHE=.cache/linux_x86_64/r2 build test
+FMA_CFLAGS="-O2 -march=native -DSPN_R2" python3 -B scripts/run-r2.py .cache/linux_x86_64/r2/release/spn .cache/linux_x86_64/r2-clean/release/spn .cache/data/iris.data .cache/linux_x86_64/r2/manifest.json .cache/linux_x86_64/r2/results-r2
+python3 -B scripts/analyze-r2.py .cache/linux_x86_64/r2/results-r2 .cache/linux_x86_64/r2/release/spn .cache/data/iris.data
+python3 -B scripts/archive-r2.py .cache/linux_x86_64/r2/results-r2
+```
+
+Běhy mají vlastní CSV, snapshoty a logy v `.cache/linux_x86_64/r2/results-r2/`.
+Výsledný archiv `008-SPN-R2-vysledky.zip` vznikne v kořeni projektu.
+Pro post-hoc kontrolu jsou potřeba původní archivy baseline a R1.

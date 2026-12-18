@@ -63,4 +63,10 @@ bool benchmark_finish(const Condition *condition, const Model_Ops *ops,
         const Dataset *data, const void *final, const void *best,
         const Learning *learning);
 
+#ifdef SPN_R2
+/** @brief Benchmark a fixed prepared inference model using the shared protocol. */
+bool benchmark_inference(Predict predict, const void *model,
+        const Dataset *data, const char *backend);
+#endif
+
 #endif

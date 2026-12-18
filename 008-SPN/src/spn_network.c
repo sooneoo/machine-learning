@@ -70,9 +70,81 @@ Fma_Plan spn_plan(const Spn_Network *self) {
 }
 
 
+#ifdef SPN_R2
+bool spn_constant_value(const Spn_Network *self, Spn_Id id, float *value) {
+    static const float builtin[] = {0, 1, -1};
+
+    if ((id & SPN_KIND) != SPN_CONSTANT || id - SPN_CONSTANT >= SPN_CONST) {
+        return false;
+    }
+
+    size_t i = id - SPN_CONSTANT;
+    if (i < 3) {
+        *value = builtin[i];
+        return true;
+    }
+
+    if (!(self->extra_defined & (1u << (i-3)))) {
+        return false;
+    }
+
+    *value = self->extra_constants[i-3];
+    return isfinite(*value);
+}
+
+
+static bool constant_used(const Spn_Network *n, Spn_Id id) {
+    for (size_t j = 0; j < NN_CLASSES; j++) {
+        if (n->outputs[j] == id) {
+            return true;
+        }
+    }
+
+    for (size_t j = 0; j < n->nodes_count; j++) {
+        Spn_Node v = n->nodes[j];
+        if (v.a == id || v.b == id || v.c == id) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+
+bool spn_constant_intern(Spn_Network *self, float value, Spn_Id *id) {
+    if (!isfinite(value)) {
+        return false;
+    }
+
+    for (size_t i = 0; i < SPN_CONST; i++) {
+        float old;
+        Spn_Id reference = SPN_CONSTANT + (Spn_Id)i;
+        if (spn_constant_value(self, reference, &old) && old == value) {
+            *id = reference;
+            return true;
+        }
+    }
+
+    for (size_t i = 3; i < SPN_CONST; i++) {
+        Spn_Id reference = SPN_CONSTANT + (Spn_Id)i;
+        if (!constant_used(self, reference)) {
+            self->extra_constants[i-3] = value;
+            self->extra_defined |= (uint8_t)(1u << (i-3));
+            *id = reference;
+            return true;
+        }
+    }
+
+    return false;
+}
+#endif
+
+
 /** @brief Translate a stable reference only during plan construction. */
 static bool encode(Spn_Network *self, Spn_Id id, uint8_t *code) {
+#ifndef SPN_R2
     static const float constants[] = {0, 1, -1};
+#endif
     size_t index;
 
     switch (id & SPN_KIND) {
@@ -90,20 +162,29 @@ static bool encode(Spn_Network *self, Spn_Id id, uint8_t *code) {
             }
             *code = (uint8_t)(FMA_N + index);
             return true;
-        case SPN_CONSTANT:
+        case SPN_CONSTANT: {
+#ifdef SPN_R2
+            float constant;
+            if (!spn_constant_value(self, id, &constant)) {
+                return false;
+            }
+#else
             index = id - SPN_CONSTANT;
             if (index >= SPN_CONST) {
                 return false;
             }
+            float constant = constants[index];
+#endif
             for (size_t i = 0; i < self->constant_count; i++) {
-                if (self->constants[i] == constants[index]) {
+                if (self->constants[i] == constant) {
                     *code = (uint8_t)(FMA_C + i);
                     return true;
                 }
             }
             *code = FMA_C + self->constant_count;
-            self->constants[self->constant_count++] = constants[index];
+            self->constants[self->constant_count++] = constant;
             return true;
+        }
         default:
             if (id >= NN_INPUT_COUNT) {
                 return false;

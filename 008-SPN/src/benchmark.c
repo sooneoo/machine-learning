@@ -350,6 +350,14 @@ static bool measure_inference(Predict predict, const void *model,
 }
 
 
+#ifdef SPN_R2
+bool benchmark_inference(Predict predict, const void *model,
+        const Dataset *data, const char *backend) {
+    return measure_inference(predict,model,data,backend);
+}
+#endif
+
+
 static bool matching(const Model_Ops *ops, const void *model,
         const Dataset *data, size_t count) {
     double maximum = 0.0;

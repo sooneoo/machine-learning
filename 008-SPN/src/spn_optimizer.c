@@ -64,7 +64,14 @@ static bool visit(const Spn_Network *n, Spn_Id id, uint8_t *nodes, bool *p) {
             nodes[i] = 2;
             return true;
         case SPN_CONSTANT:
+#ifdef SPN_R2
+        {
+            float value;
+            return spn_constant_value(n, id, &value);
+        }
+#else
             return id - SPN_CONSTANT < SPN_CONST;
+#endif
         default:
             return id < NN_INPUT_COUNT;
     }
@@ -231,8 +238,21 @@ bool spn_save(const Spn_Optimizer *self, const char *path) {
     }
 
     const Spn_Network *n = &self->network;
-    fprintf(f, "SPN1 %zu %zu %" PRIu32 "\n", n->param_count,
-            n->nodes_count, n->next);
+#ifdef SPN_R2
+    if (n->extra_defined != 0) {
+        fprintf(f, "SPN2 %zu %zu %" PRIu32 " %u\n", n->param_count,
+                n->nodes_count, n->next, (unsigned)n->extra_defined);
+        for (size_t i = 0; i < SPN_CONST-3; i++) {
+            if (n->extra_defined & (1u << i)) {
+                fprintf(f, "c %zu %a\n", i+3, n->extra_constants[i]);
+            }
+        }
+    } else
+#endif
+    {
+        fprintf(f, "SPN1 %zu %zu %" PRIu32 "\n", n->param_count,
+                n->nodes_count, n->next);
+    }
     for (size_t i = 0; i < n->param_count; i++) {
         Spn_Adam a = self->adam[i];
         fprintf(f, "p %" PRIu32 " %a %a %a %a %a %a %a\n", n->ids[i],
@@ -260,9 +280,33 @@ bool spn_load(Spn_Optimizer *self, const char *path) {
 
     *self = (Spn_Optimizer){0};
     Spn_Network *n = &self->network;
+#ifdef SPN_R2
+    char magic[5];
+    bool ok = fscanf(f, "%4s %zu %zu %" SCNu32, magic, &n->param_count,
+            &n->nodes_count, &n->next) == 4 && n->param_count <= SPN_PARAMS
+            && n->nodes_count <= SPN_NODES && n->next > 0;
+    if (ok && strcmp(magic, "SPN2") == 0) {
+        unsigned mask;
+        ok = fscanf(f, " %u", &mask) == 1 && mask < (1u << (SPN_CONST-3));
+        if (ok) {
+            n->extra_defined = (uint8_t)mask;
+            for (size_t i = 0; ok && i < SPN_CONST-3; i++) {
+                if (mask & (1u << i)) {
+                    size_t index;
+                    ok = fscanf(f, " c %zu %a", &index, &n->extra_constants[i])
+                            == 2 && index == i+3
+                            && isfinite(n->extra_constants[i]);
+                }
+            }
+        }
+    } else {
+        ok = ok && strcmp(magic, "SPN1") == 0;
+    }
+#else
     bool ok = fscanf(f, "SPN1 %zu %zu %" SCNu32, &n->param_count,
             &n->nodes_count, &n->next) == 3 && n->param_count <= SPN_PARAMS
             && n->nodes_count <= SPN_NODES && n->next > 0;
+#endif
     for (size_t i = 0; ok && i < n->param_count; i++) {
         Spn_Adam *a = &self->adam[i];
         ok = fscanf(f, " p %" SCNu32 " %a %a %a %a %a %a %a", &n->ids[i],

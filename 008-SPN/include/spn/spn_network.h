@@ -4,7 +4,13 @@
 
 #include "fma/fma_network.h"
 
-enum { SPN_NODES = 64, SPN_PARAMS = 32, SPN_DEPTH = 16, SPN_CONST = 3 };
+enum { SPN_NODES = 64, SPN_PARAMS = 32, SPN_DEPTH = 16,
+#ifdef SPN_R2
+    SPN_CONST = FMA_CONSTANTS
+#else
+    SPN_CONST = 3
+#endif
+};
 typedef uint32_t Spn_Id;
 #define SPN_PARAM UINT32_C(0x40000000)
 #define SPN_NODE UINT32_C(0x80000000)
@@ -28,9 +34,21 @@ typedef struct {
     Fma_Node packed[SPN_NODES];
     uint8_t order[SPN_NODES], slots[SPN_NODES], output_codes[NN_CLASSES];
     float constants[SPN_CONST];
+#ifdef SPN_R2
+    float extra_constants[SPN_CONST - 3];
+    uint8_t extra_defined;
+#endif
     uint8_t constant_count;
     Fma_Plan plan;
 } Spn_Network;
+
+#ifdef SPN_R2
+/** @brief Resolve a stable immutable constant reference. */
+bool spn_constant_value(const Spn_Network *self, Spn_Id id, float *value);
+
+/** @brief Intern a finite immutable value, reusing an unused extra slot. */
+bool spn_constant_intern(Spn_Network *self, float value, Spn_Id *id);
+#endif
 
 /** @brief Return borrowed views valid for this owner's lifetime. */
 Fma_Graph spn_graph(const Spn_Network *self);

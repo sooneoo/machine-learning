@@ -15,6 +15,9 @@ typedef struct {
     Spn_Score score;
     Spn_Cost cost;
     size_t epoch;
+#ifdef SPN_R2
+    R2_Observation observation;
+#endif
 } R1_Candidate;
 
 typedef struct {
@@ -30,6 +33,9 @@ typedef struct {
 typedef struct {
     Spn_Cost total;
     size_t proposals, invalid, rejected, failures, accepted;
+#ifdef SPN_R2
+    R2_Context *r2;
+#endif
 } R1_Account;
 
 
@@ -63,6 +69,37 @@ static bool save(const R1_Candidate *c, const char *directory,
 }
 
 
+#ifdef SPN_R2
+static void score_r2(R1_Candidate *c, R2_Context *context) {
+    double start = clock_now();
+    c->score = spn_score(&c->model.network,&c->data,IRIS_TRAIN_COUNT,
+            IRIS_VALIDATION_COUNT);
+    r2_work_add(&context->quality,(Spn_Diagnostic_Work){
+        .samples=IRIS_VALIDATION_COUNT,.forward=IRIS_VALIDATION_COUNT,
+        .forward_fma=IRIS_VALIDATION_COUNT*c->model.network.nodes_count,
+        .seconds=clock_now()-start});
+}
+
+
+static void observe_r2(R1_Candidate *c, const R1_Config *config, size_t cp,
+        size_t attempt, const char *point, bool perturb, bool apply) {
+    if (config->r2 == NULL) {
+        return;
+    }
+    c->observation = r2_observe(config->r2,&c->model,&c->data,config->limit,
+            cp,attempt,point,apply && config->r2->simplify,perturb);
+    if (c->observation.changed) {
+        score_r2(c,config->r2);
+    }
+}
+
+
+static bool functional_r2(const R1_Candidate *c, const R1_Config *config) {
+    return r2_functional(config->r2,c->observation);
+}
+#endif
+
+
 static bool train(R1_Candidate *c, size_t epochs, R1_Account *account) {
     c->cost = (Spn_Cost){0};
 
@@ -82,8 +119,15 @@ static bool train(R1_Candidate *c, size_t epochs, R1_Account *account) {
     }
 
     if (ok) {
-        c->score = spn_score(&c->model.network, &c->data, IRIS_TRAIN_COUNT,
-                IRIS_VALIDATION_COUNT);
+#ifdef SPN_R2
+        if (account->r2 != NULL) {
+            score_r2(c,account->r2);
+        } else
+#endif
+        {
+            c->score = spn_score(&c->model.network, &c->data, IRIS_TRAIN_COUNT,
+                    IRIS_VALIDATION_COUNT);
+        }
         if (!isfinite(c->score.loss)) {
             c->cost.failure = "validation";
             c->cost.failure_epoch = c->epoch;
@@ -98,19 +142,45 @@ static bool train(R1_Candidate *c, size_t epochs, R1_Account *account) {
     sum->activation = fmax(sum->activation, c->cost.activation);
     sum->gradient = fmax(sum->gradient, c->cost.gradient);
     sum->norm = fmax(sum->norm, c->cost.norm);
+#ifdef SPN_R2
+    if (account->r2) {
+        size_t visits = c->cost.samples*c->model.network.nodes_count;
+        account->r2->training_forward_fma += visits;
+        account->r2->training_backward_nodes += visits;
+    }
+#endif
     return ok;
 }
 
 
-static bool neutral(const R1_Candidate *base, const R1_Candidate *mutant) {
+static bool neutral(const R1_Candidate *base, const R1_Candidate *mutant,
+        R1_Account *account) {
+#ifdef SPN_R2
+    double start = account->r2 ? clock_now() : 0;
+    Spn_Diagnostic_Work work = {0};
+#else
+    (void)account;
+#endif
     for (size_t i = 0; i < IRIS_TRAIN_COUNT + IRIS_VALIDATION_COUNT; i++) {
         const float *x = base->data.records[i].X;
         float a[NN_CLASSES], b[NN_CLASSES];
         spn_logits(&base->model.network, x, a);
         spn_logits(&mutant->model.network, x, b);
+#ifdef SPN_R2
+        work.samples += 2;
+        work.forward += 2;
+        work.forward_fma += base->model.network.nodes_count
+                + mutant->model.network.nodes_count;
+#endif
 
         for (size_t j = 0; j < NN_CLASSES; j++) {
             if (!(fabsf(a[j]-b[j]) <= 2e-6f + 2e-6f*fabsf(a[j]))) {
+#ifdef SPN_R2
+                if (account->r2) {
+                    work.seconds = clock_now()-start;
+                    r2_work_add(&account->r2->quality,work);
+                }
+#endif
                 return false;
             }
         }
@@ -197,7 +267,15 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
     R1_Trial records[TRIES + 1] = {0};
     size_t used = 1, valid = 0, selected = SIZE_MAX;
     double start = clock_now();
+#ifdef SPN_R2
+    observe_r2(&control,config,cp,0,"candidate-before",false,true);
+#endif
     bool control_done = train(&control, R1_FINE, account);
+#ifdef SPN_R2
+    if (control_done) {
+        observe_r2(&control,config,cp,0,"candidate-after",false,true);
+    }
+#endif
     R1_Quality cq = quality(&control);
     records[0] = (R1_Trial){.q = cq, .cost = control.cost,
         .depth = control.model.network.plan.depth, .valid = true,
@@ -212,14 +290,22 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
         return false;
     }
 
-    if (phase == R1_GROW
-            || r1_admissible(cq, anchor, config->tolerance,
-                    config->require_full)) {
+    bool control_eligible = r1_admissible(cq, anchor, config->tolerance,
+            config->require_full);
+#ifdef SPN_R2
+    control_eligible = control_eligible && functional_r2(&control,config);
+#endif
+    if (phase == R1_GROW || control_eligible) {
         winner = control;
         selected = 0;
     } else {
         records[0].eligible = false;
         records[0].reason = quality_reason(cq, anchor, config);
+#ifdef SPN_R2
+        if (strcmp(records[0].reason,"eligible") == 0) {
+            records[0].reason = "functional_mask";
+        }
+#endif
     }
 
     double best = phase == R1_GROW ? growth_value(cq, config, cp)
@@ -248,11 +334,18 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
         row->depth = mutant.model.network.plan.depth;
         row->reason = "invalid_graph_or_operation";
 
-        if (ok && row->edit.neutral && !neutral(&base, &mutant)) {
+        if (ok && row->edit.neutral && !neutral(&base, &mutant, account)) {
             ok = false;
             row->reason = "nonneutral";
         }
 
+#ifdef SPN_R2
+        if (ok) {
+            observe_r2(&mutant,config,cp,i,"candidate-before",false,true);
+            row->q = quality(&mutant);
+            row->depth = mutant.model.network.plan.depth;
+        }
+#endif
         if (ok && phase == R1_GROW && config->require_full
                 && (row->q.mask & quality(&base).mask) != quality(&base).mask) {
             ok = false;
@@ -268,6 +361,11 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
         row->valid = true;
         valid++;
         row->done = train(&mutant, R1_FINE, account);
+#ifdef SPN_R2
+        if (row->done) {
+            observe_r2(&mutant,config,cp,i,"candidate-after",false,true);
+        }
+#endif
         row->cost = mutant.cost;
         row->q = quality(&mutant);
         row->seconds = clock_now()-start;
@@ -291,6 +389,12 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
             row->eligible = r1_reduction(row->q, cq, anchor,
                     config->tolerance, config->require_full);
             row->reason = quality_reason(row->q, anchor, config);
+#ifdef SPN_R2
+            if (row->eligible && !functional_r2(&mutant,config)) {
+                row->eligible = false;
+                row->reason = "functional_mask";
+            }
+#endif
 
             if (!row->eligible && strcmp(row->reason, "eligible") == 0) {
                 row->reason = "cost";
@@ -335,9 +439,23 @@ static bool search_interval(R1_Candidate *current, const R1_Config *config,
 static void checkpoint(const R1_Candidate *c, const R1_Account *account,
         R1_Phase phase, size_t cp, double wall, Spn_Cost interval) {
     R1_Quality q = quality(c);
+#ifdef SPN_R2
+    double start = account->r2 ? clock_now() : 0;
+#endif
     Spn_Score t = spn_score(&c->model.network, &c->data, 0, IRIS_TRAIN_COUNT);
     double dx[NN_INPUT_COUNT] = {0};
     sensitivity(c, dx);
+#ifdef SPN_R2
+    if (account->r2) {
+        r2_work_add(&account->r2->quality,(Spn_Diagnostic_Work){
+            .samples=IRIS_TRAIN_COUNT+IRIS_VALIDATION_COUNT,
+            .forward=IRIS_TRAIN_COUNT+IRIS_VALIDATION_COUNT,
+            .backward=2*IRIS_VALIDATION_COUNT,
+            .forward_fma=(IRIS_TRAIN_COUNT+IRIS_VALIDATION_COUNT)*q.nodes,
+            .backward_nodes=2*IRIS_VALIDATION_COUNT*q.nodes,
+            .seconds=clock_now()-start});
+    }
+#endif
     printf("r1_epoch,%zu,%zu,%s,%zu,%zu,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,"
             "%zu,%zu,%zu,%zu,%zu,%zu,%.9g,%.9g,%.9g,%.9g,"
             "%.9g,%.9g,%.9g,%.9g\n", cp, c->epoch, phase_name(phase),
@@ -413,18 +531,44 @@ bool spn_r1_search(const R1_Config *config, Dataset *data) {
     R1_Account account = {0};
     uint64_t rng = config->seed ^ UINT64_C(0xb78d04e129d43f51);
 
-    if (!spn_init(&current.model, false, config->seed)
-            || !save(&current, config->directory, "initial", 0)) {
+#ifdef SPN_R2
+    double initial_wall = config->r2 ? clock_now() : 0;
+    account.r2 = config->r2;
+    bool initialized;
+    if (config->locked_original != NULL) {
+        initialized = r2_locked(&current.model,config->locked_original,
+                config->locked_target,config->seed);
+        state.phase = R1_FIXED;
+    } else {
+        initialized = spn_init(&current.model,false,config->seed);
+    }
+#else
+    bool initialized = spn_init(&current.model,false,config->seed);
+#endif
+    if (!initialized || !save(&current, config->directory, "initial", 0)) {
         return false;
     }
 
     current.score = spn_score(&current.model.network, data, IRIS_TRAIN_COUNT,
             IRIS_VALIDATION_COUNT);
+#ifdef SPN_R2
+    if (config->r2) {
+        r2_work_add(&config->r2->quality,(Spn_Diagnostic_Work){
+            .samples=IRIS_VALIDATION_COUNT,.forward=IRIS_VALIDATION_COUNT,
+            .forward_fma=IRIS_VALIDATION_COUNT*current.model.network.nodes_count});
+        observe_r2(&current,config,0,0,"initial",true,true);
+    }
+#endif
     R1_Candidate best = current;
     R1_Candidate anchor = current;
     bool anchored = false, compressed = false, numeric = true;
     const char *stop = "budget_complete";
     double wall = clock_now();
+#ifdef SPN_R2
+    if (config->r2) {
+        wall = initial_wall;
+    }
+#endif
 
     for (size_t cp = 1; cp <= R1_CHECKPOINTS; cp++) {
         R1_Phase phase = state.phase;
@@ -442,6 +586,11 @@ bool spn_r1_search(const R1_Config *config, Dataset *data) {
                 interval.failure ? interval.failure : "",
                 interval.activation, interval.gradient, interval.norm);
 
+#ifdef SPN_R2
+        if (trained && mutate) {
+            observe_r2(&current,config,cp,0,"base",false,true);
+        }
+#endif
         if (trained && mutate) {
             trained = search_interval(&current, config, phase, quality(&anchor),
                     cp, &rng, &account, &stop);
@@ -467,6 +616,9 @@ bool spn_r1_search(const R1_Config *config, Dataset *data) {
             break;
         }
 
+#ifdef SPN_R2
+        observe_r2(&current,config,cp,0,"checkpoint",true,true);
+#endif
         checkpoint(&current, &account, phase, cp, clock_now()-wall, interval);
 
         if (!save(&current, config->directory, phase_name(phase), cp)) {
@@ -478,6 +630,9 @@ bool spn_r1_search(const R1_Config *config, Dataset *data) {
         }
 
         bool good = r1_quality(quality(&current), config->require_full);
+#ifdef SPN_R2
+        good = good && functional_r2(&current,config);
+#endif
         if (phase == R1_STABILIZE && good && (!anchored
                 || current.score.loss < anchor.score.loss)) {
             anchor = current;
@@ -530,6 +685,10 @@ bool spn_r1_search(const R1_Config *config, Dataset *data) {
         }
     }
 
+#ifdef SPN_R2
+    observe_r2(&current,config,R1_CHECKPOINTS+1,0,"final",true,false);
+    r2_totals(config->r2);
+#endif
     return save(&current, config->directory, "final", 0)
             && save(&best, config->directory, "best", best.epoch / R1_INTERVAL)
             && finish(&current, &best, &account, clock_now()-wall, stop,

@@ -10,9 +10,13 @@ FF_OBJ := $(addprefix $(CACHE)/ff_,$(addsuffix .o,$(FF_GRID)))
 FMA_OBJ := $(addprefix $(CACHE)/,fma_network.o fma_optimizer.o candidates.o)
 SPN_OBJ := $(addprefix $(CACHE)/,spn_network.o spn_optimizer.o spn_structure.o spn_benchmark.o \
 	spn_r1.o spn_r1_policy.o)
+ifeq ($(R2),1)
+CPPFLAGS += -DSPN_R2
+SPN_OBJ += $(addprefix $(CACHE)/,spn_simplify.o spn_sensitivity.o spn_r2.o)
+endif
 OBJ := $(SPN_OBJ) $(FMA_OBJ) $(FF_OBJ) $(addprefix $(CACHE)/,main.o benchmark.o \
 	fma_benchmark.o ff_control.o dataset.o hal_linux_x86_64.o)
-TEST_OBJ := $(filter-out $(CACHE)/spn_benchmark.o $(CACHE)/spn_r1.o,$(SPN_OBJ)) $(FMA_OBJ) $(CACHE)/hal_linux_x86_64.o $(addprefix $(CACHE)/,test_main.o dataset.o unit.o)
+TEST_OBJ := $(filter-out $(CACHE)/spn_benchmark.o $(CACHE)/spn_r1.o $(CACHE)/spn_r2.o,$(SPN_OBJ)) $(FMA_OBJ) $(CACHE)/hal_linux_x86_64.o $(addprefix $(CACHE)/,test_main.o dataset.o unit.o)
 TEST_OUTPUT := $(RELEASE)/spn_test
 
 build: $(RELEASE)/$(TARGET) $(CACHE)/manifest.json
