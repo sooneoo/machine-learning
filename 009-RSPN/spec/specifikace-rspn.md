@@ -1,6 +1,7 @@
 # 009-RSPN – Rekurentní strukturální plasticita
 
-Stav: implementace a měření, závěr k posouzení. Referencí je 008-SPN R2-AS.
+Stav: implementace a měření dokončeny; závěr schválen vlastníkem projektu.
+Referencí je 008-SPN R2-AS.
 
 ## Cíl a teorie
 
@@ -302,11 +303,15 @@ Prošly všechny původní testy R2 a tři nové testovací skupiny pokrývajíc
 
 ## Závěr
 
-H1 je podpořena. Automatické hledání vytvořilo a zachovalo empiricky aktivní cykly; výchozí T2 i T4 s limitem 16 splnily kritérium na splitu 51 s pěti aktivními cykly. Výchozí T4 s limitem 32 nedosáhla požadovaného průměru 90 % na splitu 51.
+Experiment prokázal praktickou funkčnost rekurentního FMA grafu. Evoluce vytvořila a zachovala empiricky aktivní cykly; výchozí T2 i T4 s limitem 16 splnily kritérium na splitu 51 s pěti aktivními cykly. Tím se do architektury přidala nová flexibilita: výpočetní uzly mohou číst stav z předchozího kroku a znovu jej využívat při konečném počtu iterací.
 
-H2 zůstává otevřená. Nejmenší robustní tvrdý limit T4 byl 16, zatímco DAG dosáhl robustnosti při limitu 10. Konkrétní rekurentní graf má 4 parametry, 9 uzlů a 36 FMA na vzorek. Dříve nalezené uzamčené DAG s 2 a 3 parametry zůstávají menší.
+Experiment neprokázal převahu nad referenčním FFN. Rekurentní běhy měly vyšší cenu inference a hledání, zejména protože nové grafy se vyhodnocují v interpretu přes opakované kroky. Tato implementace dává přednost flexibilní interpretaci měnitelné topologie; naměřené výsledky proto neprokazují, že rekurentní architektura sama o sobě musí být pomalejší při jiné implementaci. Nejmenší robustní tvrdý limit T4 byl 16, zatímco DAG dosáhl robustnosti při limitu 10. Konkrétní rekurentní graf má 4 parametry, 9 uzlů a 36 FMA na vzorek. Dříve nalezené uzamčené DAG s 2 a 3 parametry zůstávají menší.
 
-H3 je podpořena. Opakování výpočtů má výraznou cenu v počtu FMA, paměti stavu, BPTT i době evoluce. Při shodném výpočetním stropu dosáhla T4 nižší průměrné validační přesnosti než DAG. Pro další ověření rekurence je vhodná samostatná sekvenční úloha, kde se mění vstup v čase.
+Zpomalení při přechodu k větší hloubce bylo v tomto měření pozorováno spolu s růstem počtu vykonaných operací, paměti stavů a nákladů BPTT. Vlastník projektu připisuje část negativního výsledku nedokonalému evolučnímu procesu. Jde o věrohodnou, ale tímto experimentem neověřenou interpretaci: předchozí SPN experiment skutečně našel dvouuzlovou architekturu s požadovanou přesností, avšak to samo nedokazuje, že se k ní současná politika evoluce měla dobrat. Závěr proto není, že rekurence nemá přínos; závěr je, že tato evoluční metoda její převahu neprokázala.
+
+H1 je podpořena. H2 zůstává otevřená, protože robustní rekurentní limit byl větší než u DAG a nejmenší konkrétní uzamčené grafy zůstaly acyklické. H3 je podpořena pro tuto interpretovanou implementaci a naměřené nastavení: při shodném výpočetním stropu měla T4 nižší průměrnou validační přesnost než DAG. Praktická efektivita jiné specializované realizace nebyla testována.
+
+Další práce by měla nejprve zlepšit nebo systematicky porovnat proces evoluce tak, aby mohl nalézt malé funkční struktury již doložené předchozím SPN, při stejném rozpočtu a bez vložení těchto grafů jako počátečního řešení. Teprve poté lze přesvědčivě oddělit omezení vyhledávání od vlastností rekurentní reprezentace. Sekvenční úloha s časově proměnným vstupem zůstává vhodným navazujícím testem.
 
 ### Omezení provedení
 
