@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="440" viewBox="0 0 1120 440">
+<rect width="100%" height="100%" fill="white"/>
+<g font-family="DejaVu Sans,sans-serif">
+<text x="24" y="30" fill="#263945" font-size="22">SPN R2 · skutečné náklady hledání</text>
+<text x="24" y="54" fill="#263945" font-size="12">Iris · split 51 · průměr pěti seedů · čisté gradientní kroky a diagnostika</text>
+<text x="25" y="82" fill="#263945" font-size="12">Modrá = gradientní trénování, zelená = diagnostika, šedá = ostatní uplynulý čas</text>
+<polyline points="70.00,355.00 1080.00,355.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="15" y="359.0" fill="#263945" font-size="10">0 ms</text>
+<polyline points="70.00,296.25 1080.00,296.25" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="15" y="300.25" fill="#263945" font-size="10">42 ms</text>
+<polyline points="70.00,237.50 1080.00,237.50" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="15" y="241.5" fill="#263945" font-size="10">84 ms</text>
+<polyline points="70.00,178.75 1080.00,178.75" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="15" y="182.75" fill="#263945" font-size="10">127 ms</text>
+<polyline points="70.00,120.00 1080.00,120.00" stroke="#dce6ec" fill="none" stroke-width="1"/>
+<text x="15" y="124.0" fill="#263945" font-size="10">169 ms</text>
+<rect x="105.0" y="243.78205613655973" width="72" height="111.21794386344027" fill="#195f92"/>
+<rect x="105.0" y="243.78205613655973" width="72" height="0.0" fill="#258155"/>
+<rect x="105.0" y="234.28262585443645" width="72" height="9.499430282123289" fill="#b8c2c8"/>
+<text x="105.0" y="229.28262585443645" fill="#263945" font-size="11">86.7</text>
+<text x="95.0" y="377" fill="#263945" font-size="11">r1-clean</text>
+<rect x="249.28571428571428" y="238.89880953955858" width="72" height="116.10119046044142" fill="#195f92"/>
+<rect x="249.28571428571428" y="188.27068791478638" width="72" height="50.62812162477219" fill="#258155"/>
+<rect x="249.28571428571428" y="141.36363636363637" width="72" height="46.907051551150005" fill="#b8c2c8"/>
+<text x="249.28571428571428" y="136.36363636363637" fill="#263945" font-size="11">153.4</text>
+<text x="239.28571428571428" y="377" fill="#263945" font-size="11">r1-instrumented</text>
+<rect x="393.57142857142856" y="235.44184349119973" width="72" height="119.55815650880025" fill="#195f92"/>
+<rect x="393.57142857142856" y="197.49798251038274" width="72" height="37.943860980817" fill="#258155"/>
+<rect x="393.57142857142856" y="151.02315344065192" width="72" height="46.474829069730816" fill="#b8c2c8"/>
+<text x="393.57142857142856" y="146.02315344065192" fill="#263945" font-size="11">146.5</text>
+<text x="383.57142857142856" y="377" fill="#263945" font-size="11">r2-A</text>
+<rect x="537.8571428571429" y="238.31394983932364" width="72" height="116.68605016067634" fill="#195f92"/>
+<rect x="537.8571428571429" y="187.858057195041" width="72" height="50.45589264428264" fill="#258155"/>
+<rect x="537.8571428571429" y="141.81898823697327" width="72" height="46.03906895806772" fill="#b8c2c8"/>
+<text x="537.8571428571429" y="136.81898823697327" fill="#263945" font-size="11">153.1</text>
+<text x="527.8571428571429" y="377" fill="#263945" font-size="11">r2-S</text>
+<rect x="682.1428571428571" y="233.13556210067605" width="72" height="121.86443789932395" fill="#195f92"/>
+<rect x="682.1428571428571" y="194.07773294653492" width="72" height="39.057829154141146" fill="#258155"/>
+<rect x="682.1428571428571" y="146.18213809875238" width="72" height="47.89559484778253" fill="#b8c2c8"/>
+<text x="682.1428571428571" y="141.18213809875238" fill="#263945" font-size="11">150.0</text>
+<text x="672.1428571428571" y="377" fill="#263945" font-size="11">r2-AS</text>
+<rect x="826.4285714285713" y="287.9851718773265" width="72" height="67.0148281226735" fill="#195f92"/>
+<rect x="826.4285714285713" y="267.8195313035497" width="72" height="20.165640573776805" fill="#258155"/>
+<rect x="826.4285714285713" y="234.66039997633712" width="72" height="33.159131327212584" fill="#b8c2c8"/>
+<text x="826.4285714285713" y="229.66039997633712" fill="#263945" font-size="11">86.4</text>
+<text x="816.4285714285713" y="377" fill="#263945" font-size="11">r2-AS-cap-10</text>
+<rect x="970.7142857142857" y="236.07591389858726" width="72" height="118.92408610141274" fill="#195f92"/>
+<rect x="970.7142857142857" y="198.94062995763747" width="72" height="37.13528394094979" fill="#258155"/>
+<rect x="970.7142857142857" y="152.52491623405723" width="72" height="46.415713723580225" fill="#b8c2c8"/>
+<text x="970.7142857142857" y="147.52491623405723" fill="#263945" font-size="11">145.4</text>
+<text x="960.7142857142857" y="377" fill="#263945" font-size="11">r2-reduced</text>
+</g>
+</svg>
